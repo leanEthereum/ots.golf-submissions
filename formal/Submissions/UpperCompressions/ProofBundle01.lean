@@ -119,9 +119,9 @@ Use G=1 for prefix indicators and G=Lκ for weighted row scores. -/
 theorem mixed_row_exponent (G : ℝ) (hG : 0 < G) :
     let N : ℝ := 2^86
     let L : ℝ := 2^20
-    let a := G*N/(100*L)
+    let a := G*N/(11000*L)
     let v := G^2*N
-    0 < a ∧ 0 < v ∧ (2^30:ℝ) ≤ a^2/(2*(v+G*a/3)) := by
+    0 < a ∧ 0 < v ∧ (1024:ℝ) ≤ a^2/(2*(v+G*a/3)) := by
   dsimp only
   refine ⟨by positivity, by positivity, ?_⟩
   apply (le_div_iff₀ (by positivity)).2

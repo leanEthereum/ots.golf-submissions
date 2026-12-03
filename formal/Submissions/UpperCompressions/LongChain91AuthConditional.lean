@@ -661,80 +661,8 @@ theorem retained_charge_eq (A : scheme.toAlgorithm.Adversary)
   rw [stBWithForgery_map] at h
   exact h.symm
 
-theorem none_fiber_leaf (A : scheme.toAlgorithm.Adversary) (pk : BitVec 128)
-    (T : Finset Rec) (hT : T ⊆ fiberA pk) (m : Message) (st : A.State)
-    (c d' : Cache) (hd' : IndexExtension c d') (hTc : ∀ ξ∈T, ¬ Cache.Hits c (kc ξ)) :
-    (∑ ξ∈T, w*noneSuccessLoss A ξ m st d') ≤
-      (∑ ξ∈T, w*ind (Spr c ξ)) + authRate*(∑ ξ∈fiberA pk, w*noneOtherCost A ξ m st d') := by
-  have hsum : (∑ ξ∈fiberA pk, w*noneOtherCost A ξ m st d') =
-      sumW (fiberA pk)*expectedCharge (otherPaid (isIndexLength (msgBits+86)))
-        (stB A pk m st none) d' := by
-    calc
-      _ = ∑ ξ∈fiberA pk, w*expectedCharge (otherPaid (isIndexLength (msgBits+86)))
-          (stB A pk m st none) d' := by
-        apply Finset.sum_congr rfl
-        intro ξ hξ
-        unfold noneOtherCost nonePost
-        rw [retained_charge_eq, (Finset.mem_filter.mp hξ).2]
-      _ = _ := (Finset.sum_mul _ _ _).symm
-  calc
-    _ = ∑ ξ∈T, w*E (run (stB A (pkOf ξ) m st none) (Cache.extend d' (kc ξ))) successValue := by
-      apply Finset.sum_congr rfl
-      intro ξ _
-      exact congrArg (w*·) (retained_success_eq A (pkOf ξ) m st none _)
-    _ ≤ (∑ ξ∈T, w*ind (Spr c ξ)) + (authRate*sumW (fiberA pk))*
-        expectedCharge (otherPaid (isIndexLength (msgBits+86))) (stB A pk m st none) d' :=
-      failed_sign_success_expected A pk T hT m st c d' hd' hTc
-        (isIndexLength (msgBits+86)) (fun q hq => exists_encQuery_of_length q hq)
-    _ = _ := by rw [hsum]; ring
-
-theorem none_cost_budget (A : scheme.toAlgorithm.Adversary) (pk : BitVec 128)
-    (m : Message) (st : A.State) (c : Cache) (k B : ℕ)
-    (hB : SupportedPostBudget A pk m st c k B) :
-    signedAverage m c k none (fun _ d => authRate*(∑ ξ∈fiberA pk, w*noneOtherCost A ξ m st d)) ≤
-      (authRate*sumW (fiberA pk)*B)*signedMass m c k none := by
-  rw [← signedAverage_const]
-  apply signedAverage_mono_support
-  intro g p hp hb
-  have hcont : ∀ ξ∈fiberA pk, noneOtherCost A ξ m st p.2 ≤ B := by
-    intro ξ hξ
-    have h := hB ξ hξ g p hp
-    have hc : CostAtMost (nonePost A ξ m st) B := by
-      simpa only [hb,signatureFromWinner,Option.map_none,nonePost] using h
-    have hq := expectedCharge_budget (otherPaid (isIndexLength (msgBits+86))) 1
-      (fun t => by simpa only [one_mul] using otherPaid_le_queryCost (isIndexLength (msgBits+86)) t)
-      (nonePost A ξ m st) B hc p.2
-    simpa only [one_mul,noneOtherCost] using hq
-  calc
-    _ ≤ authRate*(∑ ξ∈fiberA pk, w*B) := mul_le_mul_right
-      (Finset.sum_le_sum fun ξ hξ => mul_le_mul_right (hcont ξ hξ) w) authRate
-    _ = _ := by rw [← Finset.sum_mul]; simp only [sumW,mul_assoc]
-
-/-- Joint actual failed-signature success, with no posterior/index premise and
-no budget obligation for unsupported signer outputs. -/
-theorem signed_none_master (A : scheme.toAlgorithm.Adversary) (pk : BitVec 128)
-    (T : Finset Rec) (hT : T ⊆ fiberA pk)
-    (m : Message) (st : A.State) (c : Cache) (k B : ℕ)
-    (hTc : ∀ ξ∈T, ¬ Cache.Hits c (kc ξ))
-    (hB : SupportedPostBudget A pk m st c k B) :
-    (∑ ξ∈T, w*signedAverage m c k none (fun _ d => noneSuccessLoss A ξ m st d)) ≤
-      (∑ ξ∈T, w*ind (Spr c ξ))*signedMass m c k none +
-      (authRate*sumW (fiberA pk)*B)*signedMass m c k none := by
-  rw [← signedAverage_weighted_sum]
-  calc
-    _ ≤ signedAverage m c k none (fun _ d => (∑ ξ∈T, w*ind (Spr c ξ)) +
-        authRate*(∑ ξ∈fiberA pk, w*noneOtherCost A ξ m st d)) := by
-      apply signedAverage_mono_support
-      intro g p hp _
-      exact none_fiber_leaf A pk T hT m st c p.2
-        (preloaded_loop_indexExtension signedDecode signedTier m k c g p hp) hTc
-    _ = (∑ ξ∈T, w*ind (Spr c ξ))*signedMass m c k none +
-        signedAverage m c k none (fun _ d => authRate*(∑ ξ∈fiberA pk, w*noneOtherCost A ξ m st d)) := by
-      rw [signedAverage_add,signedAverage_const]
-    _ ≤ _ := add_le_add le_rfl (none_cost_budget A pk m st c k B hB)
-
 def winnerReplay (c : Cache) (m : Message) : SignedWinner → ℝ≥0∞
-  | none => 0
+  | none => 1
   | some (η,i) => ind (AlternateClass c (m,η) i)
 
 def winnerExcess : SignedWinner → ℝ≥0∞
@@ -824,11 +752,25 @@ theorem signed_outcome_master (A : scheme.toAlgorithm.Adversary) (pk : BitVec 12
         (sumW (fiberA pk)*B)*(authRate+winnerExcess b))*signedMass m c k b := by
   cases b with
   | none =>
-    have h := signed_none_master A pk T hT m st c k B hTc hB
-    change (∑ ξ∈T, w*signedAverage m c k none (fun _ d => noneSuccessLoss A ξ m st d)) ≤ _
-    refine h.trans_eq ?_
-    simp only [winnerReplay,winnerExcess,mul_zero,add_zero]
-    ring
+    rw [← signedAverage_weighted_sum]
+    calc
+      _ ≤ signedAverage m c k none (fun _ _ => sumW T) := by
+        apply signedAverage_mono_support
+        intro g p hp hb
+        unfold sumW
+        apply Finset.sum_le_sum
+        intro ξ hξ
+        apply le_trans (b := w*1) (mul_le_mul_right ?_ w) (by simp)
+        unfold outcomeSuccessLoss
+        apply E_le_one
+        intro z
+        unfold forgerySuccess
+        split_ifs <;> simp
+      _ = sumW T * signedMass m c k none := signedAverage_const _ _ _ _ _
+      _ ≤ _ := by
+        apply mul_le_mul_left
+        simp only [winnerReplay,mul_one]
+        exact le_add_right le_add_self
   | some b =>
     rcases b with ⟨η,i⟩
     have h := signed_winner_master A pk T hT m st c k B η i hTc hB

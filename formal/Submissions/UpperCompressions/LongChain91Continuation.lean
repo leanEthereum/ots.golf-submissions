@@ -43,7 +43,7 @@ theorem direct_excess_bound (m : Message) (c : Cache)
     (hc : LongChain91Empirical.Good c) :
     outE (WeightedSampling.loop 86 decode tier m Chain18Compact.L) c
         excessPayoff ≤
-      ENNReal.ofReal (C * ((471 / 1000 : ℝ) * kappa)) +
+      ENNReal.ofReal (C * ((483 / 1000 : ℝ) * kappa)) +
         ENNReal.ofReal (LongChain91CachedRow.tableFailure m c) := by
   exact (LongChain91CachedRow.actual_excess_bound m c hc).trans
     ENNReal.ofReal_add_le
@@ -56,9 +56,17 @@ theorem authRate_ofReal :
     ENNReal.ofReal_inv_of_pos (by positivity : (0 : ℝ) < (2 : ℝ)^127)]
   norm_num
 
+theorem preAuthRate_ofReal :
+    LongChain91.preAuthRate = ENNReal.ofReal (3*kappa/4) := by
+  rw [LongChain91.preAuthRate_eq, ENNReal.ofReal_div_of_pos (by norm_num : (0:ℝ)<4),
+      ENNReal.ofReal_mul (by norm_num : (0:ℝ)≤3)]
+  unfold kappa LongChain91BudgetArithmetic.kappa Chain18Compact.kappa
+  rw [ENNReal.ofReal_inv_of_pos (by positivity : (0:ℝ)<2^127), ENNReal.ofReal_pow (by norm_num : (0:ℝ)≤2)]
+  norm_num
+
 theorem concrete_postRate :
     LongChain91.authRate +
-        ENNReal.ofReal (C * ((471 / 1000 : ℝ) * kappa)) =
+        ENNReal.ofReal (C * ((483 / 1000 : ℝ) * kappa)) =
       ENNReal.ofReal postRate := by
   rw [authRate_ofReal, ← ENNReal.ofReal_add]
   · rfl

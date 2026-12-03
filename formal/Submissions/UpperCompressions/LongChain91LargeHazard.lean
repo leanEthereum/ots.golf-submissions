@@ -9,7 +9,7 @@ diagonal clock, the global forward clock, and the selected row's equality
 self-collision clock.  The first two are dominated by `Dglobal`; the last is
 the stopped process from `LongChain91StoppedCollision`.
 
-The resulting stopped theorem has deviation `kappa * B / 100`, variance
+The resulting stopped theorem has deviation `kappa * B / 98`, variance
 `LongChain91CollisionArithmetic.hazardVariance B`, and the checked exponent
 `500` throughout the large regime `2^86 / 64 <= B`.
 -/

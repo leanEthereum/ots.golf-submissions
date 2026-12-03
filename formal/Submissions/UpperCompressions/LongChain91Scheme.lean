@@ -28,16 +28,16 @@ theorem schedule_capacity : M ≤ family.card := by
   change Chain18Compact.familyCardinality ≤ family.card
   rw [Chain18Compact.familyCardinality_exact, card_family_exact]
 
-/-- The first `M` members of the certified family.  `selectCut` uses the
-finite family's canonical equivalence, so distinct schedule classes disclose
-distinct cuts. -/
-def setsName (i : Fin M) : Finset Name := selectCut schedule_capacity i
+theorem classCount_eq : M = K91 :=
+  Chain18Compact.familyCardinality_exact
 
-theorem setsName_mem (i : Fin M) : setsName i ∈ family :=
-  selectCut_mem schedule_capacity i
+def setsName (i : Fin M) : Finset Name := cutAt (Fin.cast classCount_eq i)
 
-theorem setsName_injective : Function.Injective setsName :=
-  selectCut_injective schedule_capacity
+theorem setsName_mem (i : Fin M) : setsName i ∈ family := cutAt_mem _
+
+theorem setsName_injective : Function.Injective setsName := by
+  intro i j e
+  exact Fin.ext (congrArg Fin.val (cutAt_injective e))
 
 /-- The concrete weighted DAG scheme. -/
 def scheme : WeightedScheme.Scheme M where
@@ -53,14 +53,14 @@ def scheme : WeightedScheme.Scheme M where
     norm_num [keygenBudget]
 
 theorem scheme_reconstructCost (i : Fin M) :
-    scheme.graph.reconstructCost (scheme.sets i) ≤ 84 :=
+    scheme.graph.reconstructCost (scheme.sets i) ≤ 83 :=
   family_reconstructCost (setsName_mem i)
 
-theorem scheme_keygenCost : scheme.graph.keygenCost = 1223 := graph_keygenCost
+theorem scheme_keygenCost : scheme.graph.keygenCost = 1386 := graph_keygenCost
 
 abbrev typed : TypedScheme := scheme.toAlgorithm
 
-theorem typed_cost : typed.VerifyCostAtMost 85 :=
+theorem typed_cost : typed.VerifyCostAtMost 84 :=
   scheme.verifyCost scheme_reconstructCost
 
 theorem typed_correct : typed.Correct := scheme.correct
@@ -110,8 +110,8 @@ theorem wire_canonical (pk : PublicKey) (m : Message) (bits : List Bool)
 
 def wireScheme : OracleAlgorithm.Scheme := WireAdapter.scheme typed decodeWire
 
-theorem wire_cost : wireScheme.VerifyCostAtMost 85 :=
-  WireAdapter.verifyCost typed decodeWire 85 typed_cost
+theorem wire_cost : wireScheme.VerifyCostAtMost 84 :=
+  WireAdapter.verifyCost typed decodeWire 84 typed_cost
 
 /-! ## Honest signing availability
 

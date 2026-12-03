@@ -1,4 +1,4 @@
-import Submissions.UpperCompressions.LongChain91Scheme
+import Submissions.UpperCompressions.HashH1Dag
 import Submissions.UpperCompressions.ProofBundle05
 
 /-!
@@ -87,7 +87,7 @@ theorem catW_inj {n : ℕ} {a b : Fin n → BitVec 129} (h : catW a = catW b) : 
       funext i
       exact Fin.cases h0 (fun i => congrFun hs' i) i
 
-theorem lowWord_tw_append {n : ℕ} (hn : 129 ≤ n) (a : BitVec 16) (x : BitVec n) :
+theorem lowWord_tw_append {n k : ℕ} (hn : 129 ≤ n) (a : BitVec k) (x : BitVec n) :
     lowWord (a ++ x) = lowWord x := by
   unfold lowWord
   rw [BitVec.setWidth_append, dif_pos hn]
@@ -142,14 +142,14 @@ its input, read by no other node. -/
 def exclOf : Name → Name
   | .ch b k t => prev b k t
   | .hh b j => (kid j 2).name b
-  | .rh => .hv 0 (top 6)
+  | .rh => .hv 0 (top 2)
   | n => n
 
 /-- The independent record coordinate behind the exclusive kid. -/
 def coordOf : Name → Name
   | .ch b k t => if h : t.val = 0 then .src b k else .ch b k ⟨t.val - 1, by omega⟩
   | .hh b j => (kid j 2).coord b
-  | .rh => .hh 0 (top 6)
+  | .rh => .hh 0 (top 2)
   | n => n
 
 theorem hashParent_isSome_iff (h : Name) :
@@ -197,9 +197,9 @@ theorem len_of_hashParent {h p : Name} (hp : hashParent h = some p) :
   cases h <;> simp_all [hashParent, Name.len]
 
 /-- Chain steps, ternary nodes and the seven-input root read 145, 403 and
-919 bits. -/
+404 bits. -/
 theorem len_hashParent_cases {h p : Name} (hp : hashParent h = some p) :
-    p.len = 145 ∨ p.len = 403 ∨ p.len = 919 := by
+    p.len = 145 ∨ p.len = 403 ∨ p.len = 404 := by
   cases h <;> simp only [hashParent, Option.some.injEq, reduceCtorEq] at hp <;>
     subst hp <;> simp [Name.len]
 
@@ -311,7 +311,7 @@ theorem not_mem_parents_src (b : Fin 1) (k : Fin 42) (n : Name) :
   simp [parents]
 
 /-- A root input is the value of a block top. -/
-theorem rootIn_eq_kidName (r : Fin 7) : ∃ b s, rootIn r = (Kid.h (top s)).name b :=
+theorem rootIn_eq_kidName (r : Fin 3) : ∃ b s, rootIn r = (Kid.h (top s)).name b :=
   ⟨_, _, rfl⟩
 
 /-- The inputs of a compression node are sources or value nodes. -/
@@ -383,7 +383,7 @@ theorem exclOf_mem {h p : Name} (hp : hashParent h = some p) :
     exclOf h ∈ parents p := by
   cases h <;> simp only [hashParent, Option.some.injEq, reduceCtorEq] at hp <;>
     subst hp <;> simp [exclOf, parents]
-  exact ⟨6, rfl⟩
+  exact ⟨2, rfl⟩
 
 theorem prev_ne_chainEnd (b b' : Fin 1) (k k' : Fin 42) (t : Fin 24) :
     prev b k t ≠ .cv b' k' 23 := by
@@ -446,9 +446,9 @@ theorem compress_reader_of_exclOf {h p h' m : Name} (hp : hashParent h = some p)
     rw [e] at hr
     exact absurd (kidName_injective hr).2.symm (kid_ne_top _ _ s)
   · simp only [parents, Finset.mem_singleton] at hm
-    exact absurd hm.symm (prev_ne_kidName _ _ _ _ (Kid.h (top 6)))
+    exact absurd hm.symm (prev_ne_kidName _ _ _ _ (Kid.h (top 2)))
   · obtain ⟨a, ha⟩ := (mem_parents_hc _ _ _).1 hm
-    exact absurd (kidName_injective (κ' := Kid.h (top 6)) ha).2 (kid_ne_top _ a 6)
+    exact absurd (kidName_injective (κ' := Kid.h (top 2)) ha).2 (kid_ne_top _ a 2)
   · rfl
 
 /-- The exclusive kid is read only by the input of its hash node. -/
@@ -473,8 +473,8 @@ theorem lowWord_detVal_compress {h p : Name} (hp : hashParent h = some p)
   · show lowWord (tw _ ++ catW _) = _
     rw [lowWord_tw_append (by norm_num), lowWord_catW (by norm_num)]
     rfl
-  · show lowWord (tw _ ++ catW _) = _
-    rw [lowWord_tw_append (by norm_num), lowWord_catW (by norm_num)]
+  · show lowWord (tw _ ++ ((0 : BitVec 1) ++ catW _)) = _
+    rw [lowWord_tw_append (by norm_num), lowWord_tw_append (by norm_num), lowWord_catW (by norm_num)]
     rfl
 
 /-- A compression input determines the low 129 bits of each of its inputs. -/
@@ -489,7 +489,7 @@ theorem compress_inj {h p : Name} (hp : hashParent h = some p) {x x' : Asg}
   · obtain ⟨a, rfl⟩ := hn
     exact congrFun (catW_inj (bv_append_inj e).2) a
   · obtain ⟨b, rfl⟩ := hn
-    exact congrFun (catW_inj (bv_append_inj e).2) b
+    exact congrFun (catW_inj (bv_append_inj (bv_append_inj e).2).2) b
 
 /-! ## Concrete record values -/
 
@@ -564,19 +564,19 @@ def pkOf (ξ : Rec) : BitVec 128 := lowPk (ξ.2 Name.rh.fin)
 
 def pointOf (ξ : Rec) (_h p : Name) : Query := ⟨p.len, val ξ p⟩
 
-def tagNat (q : Query) : ℕ := WideForest.tagNat q
+def tagNat (q : Query) : ℕ := tagIndex (WideForest.tagNat q)
 
 theorem tagNat_append {n : ℕ} (a : BitVec 16) (u : BitVec n) :
-    tagNat ⟨16 + n, a ++ u⟩ = a.toNat :=
-  WideForest.tagNat_append a u
+    tagNat ⟨16 + n, a ++ u⟩ = tagIndex a.toNat :=
+  congrArg tagIndex (WideForest.tagNat_append a u)
 
 theorem tagNat_tw_append {n : ℕ} (h : Name) (u : BitVec n) :
     tagNat ⟨16 + n, tw h ++ u⟩ = h.idx := by
-  rw [tagNat_append, tw_toNat]
+  rw [tagNat_append, tagIndex_tw]
 
 theorem tagNat_cast {n m : ℕ} (e : n = m) (u : BitVec n) :
     tagNat ⟨m, u.cast e⟩ = tagNat ⟨n, u⟩ :=
-  WideForest.tagNat_cast e u
+  congrArg tagIndex (WideForest.tagNat_cast e u)
 
 theorem tagNat_detVal_of_hashParent {h p : Name}
     (hp : hashParent h = some p) (x : Asg) :
@@ -915,25 +915,24 @@ theorem epsilon_le_query_cost (q : Query) :
   simpa only [mul_one] using mul_le_mul_of_nonneg_left hc
     (show (0 : ℝ≥0∞) ≤ ε from zero_le)
 
+def freshRate (q : Query) : ℝ≥0∞ :=
+  if q.1 = 404 then ε + ε else ε
+
 theorem sprRate_le_query_cost {h p : Name} (hp : hashParent h = some p)
-    (q : Query) (hlen : q.1 = p.len) :
-    sprRate h ≤ ε * (blockCost q.1 : ℝ≥0∞) := by
+    (q : Query) (hlen : q.1 = p.len) : sprRate h ≤ freshRate q := by
   by_cases hh : h = Name.rh
   · subst h
-    simp only [hashParent, Option.some.injEq] at hp
+    have he : p = .rc := (Option.some.inj hp).symm
     subst p
-    rw [sprRate, if_pos rfl, hlen]
-    change ε + ε ≤ ε * (blockCost 919 : ℝ≥0∞)
-    have hc : blockCost 919 = 2 := by norm_num [blockCost, blockBits]
-    rw [hc, Nat.cast_ofNat]
-    exact (mul_two ε).ge
-  · rw [sprRate, if_neg hh]
-    exact epsilon_le_query_cost q
+    simp [sprRate,freshRate,hlen,Name.len]
+  · rw [sprRate,if_neg hh]
+    unfold freshRate
+    split_ifs <;> simp
 
 theorem spr_charge (c : Cache) (ξ : Rec) (q : Query) (_hq : c q = none) :
     ∑ b : BitVec 256, (Fintype.card (BitVec 256) : ℝ≥0∞)⁻¹ *
       (if Spr (c.cacheQuery q b) ξ then 1 else 0) ≤
-        (if Spr c ξ then 1 else 0) + ε * (blockCost q.1 : ℝ≥0∞) := by
+        (if Spr c ξ then 1 else 0) + freshRate q := by
   by_cases hs : Spr c ξ
   · rw [if_pos hs]
     calc
@@ -1009,6 +1008,36 @@ theorem two_epsilon_eq_half_kappa :
     _ = _ := hstep 127
 
 def authRate : ℝ≥0∞ := (((2 : ℝ≥0∞)^127)⁻¹) / 2
+
+
+def preAuthRate : ℝ≥0∞ := ε + ε + ε
+
+def signedHiddenRate (q : Query) : ℝ≥0∞ := if q.1 = 404 then 0 else ε
+
+theorem rate_le_paid (r : ℝ≥0∞) (q : Query) :
+    r ≤ r * (blockCost q.1 : ℝ≥0∞) := by
+  have hc : (1 : ℝ≥0∞) ≤ (blockCost q.1 : ℝ≥0∞) := by
+    exact_mod_cast Nat.le_max_left 1 ((q.1 + blockBits - 1) / blockBits)
+  simpa using mul_le_mul_of_nonneg_left hc (show 0 ≤ r from zero_le)
+
+theorem preAuthRate_eq : preAuthRate = 3 * (((2 : ℝ≥0∞)^127)⁻¹) / 4 := by
+  apply (ENNReal.toReal_eq_toReal_iff' (by unfold preAuthRate ε; finiteness)
+    (by finiteness)).mp
+  simp [preAuthRate, ε, ENNReal.toReal_add, ENNReal.toReal_div, ENNReal.toReal_inv,
+    ENNReal.toReal_mul, ENNReal.toReal_pow]
+  <;> norm_num
+
+theorem pre_charge_budget (q : Query) :
+    ε + freshRate q ≤ preAuthRate * (blockCost q.1 : ℝ≥0∞) := by
+  apply le_trans _ (rate_le_paid preAuthRate q)
+  unfold freshRate preAuthRate
+  split_ifs <;> simp [add_assoc]
+
+theorem signed_charge_budget (q : Query) :
+    signedHiddenRate q + freshRate q ≤ authRate * (blockCost q.1 : ℝ≥0∞) := by
+  apply le_trans _ (rate_le_paid authRate q)
+  unfold signedHiddenRate freshRate authRate
+  split_ifs <;> simp [two_epsilon_eq_half_kappa]
 
 theorem authentication_charge_budget (q : Query) :
     ε + ε * (blockCost q.1 : ℝ≥0∞) ≤

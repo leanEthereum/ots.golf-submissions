@@ -1,5 +1,5 @@
 import Submissions.UpperCompressions.LongChain91CachedRow
-import Submissions.UpperCompressions.LongChain91Auth
+import Submissions.UpperCompressions.HashH1HiddenRoot
 
 /-!
 # Authentication-event closure for the cost-87 shared-DAG graph
@@ -437,9 +437,9 @@ theorem spr_avg_le (T : Finset Rec) (c : Cache) (q : Query)
     ∑ u, (Fintype.card (BitVec hashBits) : ℝ≥0∞)⁻¹ *
         ∑ xi ∈ T, w * ind (Spr (c.cacheQuery q u) xi) ≤
       ∑ xi ∈ T, w * ind (Spr c xi) +
-        (ε * blockCost q.1) * sumW T := by
+        (freshRate q) * sumW T := by
   rw [avg_sum_comm]
-  exact sum_w_mul_le_add_charge (ε * blockCost q.1) T _ _
+  exact sum_w_mul_le_add_charge (freshRate q) T _ _
     (fun xi _ => spr_charge c xi q hq)
 
 /-! The only missing input to the charge algebra is closure of the concrete
@@ -483,6 +483,21 @@ theorem hits_charge_B'_of (hbase : SignedHitsCharge)
       Finset.sum_le_sum_of_subset hT
     _ ≤ ε * sumW (fiberB Ac dt) := hbase Ac hAc dt q
 
+/-- The 404-bit domain occurs only at the root. Its authentic point belongs
+to the exposed part of every successful signed-cut fiber. -/
+theorem signed_root_hidden_none {A : Finset Name} (hA : IsCut A)
+    (ξ : Rec) (q : Query) (hq : q.1 = 404) : fHid (some A) ξ q = none :=
+  hidden_root_none_of_evaluated (evaluated_rh_of_isCut hA) ξ q hq
+
+theorem signed_hits_conditional (hbase : SignedHitsCharge)
+    {Ac : Finset Name} (hAc : IsCut Ac) (dt : Data)
+    {T : Finset Rec} (hT : T ⊆ fiberB Ac dt) (q : Query) :
+    ∑ xi ∈ T, w * ind ((fHid (some Ac) xi q).isSome) ≤
+      signedHiddenRate q * sumW (fiberB Ac dt) := by
+  by_cases hr : q.1 = 404
+  · simp [signedHiddenRate, hr, signed_root_hidden_none hAc _ q hr, ind]
+  · simpa [signedHiddenRate,hr] using hits_charge_B'_of hbase hAc dt hT q
+
 theorem authPotential_charge_of (hbase : SignedHitsCharge)
     {Ac : Finset Name} (hAc : IsCut Ac) (dt : Data)
     {T : Finset Rec} (hT : T ⊆ fiberB Ac dt)
@@ -493,23 +508,23 @@ theorem authPotential_charge_of (hbase : SignedHitsCharge)
         authRate * sumW (fiberB Ac dt) * queryCost (.inr q) := by
   simp only [authPotential_eq, mul_add, Finset.sum_add_distrib]
   have hh := (hits_avg_le T (fHid (some Ac)) c q).trans
-    (add_le_add_right (hits_charge_B'_of hbase hAc dt hT q) _)
+    (add_le_add_right (signed_hits_conditional hbase hAc dt hT q) _)
   have hs := (spr_avg_le T c q hq).trans
     (add_le_add_right
-      (mul_le_mul_right (sumW_mono hT) (ε * blockCost q.1)) _)
-  have hc := mul_le_mul_right (authentication_charge_budget q)
+      (mul_le_mul_right (sumW_mono hT) (freshRate q)) _)
+  have hc := mul_le_mul_right (signed_charge_budget q)
     (sumW (fiberB Ac dt))
   calc
     _ ≤ ((∑ xi ∈ T,
           w * ind (Cache.Hits c (fHid (some Ac) xi))) +
-          ε * sumW (fiberB Ac dt)) +
+          signedHiddenRate q * sumW (fiberB Ac dt)) +
         ((∑ xi ∈ T, w * ind (Spr c xi)) +
-          (ε * blockCost q.1) * sumW (fiberB Ac dt)) :=
+          (freshRate q) * sumW (fiberB Ac dt)) :=
       add_le_add hh hs
     _ = ((∑ xi ∈ T,
           w * ind (Cache.Hits c (fHid (some Ac) xi))) +
           ∑ xi ∈ T, w * ind (Spr c xi)) +
-        (ε + ε * blockCost q.1) * sumW (fiberB Ac dt) := by
+        (signedHiddenRate q + freshRate q) * sumW (fiberB Ac dt) := by
       ring
     _ ≤ _ := by
       apply add_le_add_right
