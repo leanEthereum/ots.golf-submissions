@@ -211,7 +211,7 @@ The small stopped-payoff endpoint reaches its `65/64` factor at the split
 `B <= 2^86/64`.  This file records the exact constants needed on the other
 side of that split.  In particular, the finite schedule already certifies the
 two square moments used by the equality-only variance clock.  With a
-`kappa*B/100` deviation and a `61/20` diagonal-clock envelope, the resulting
+`kappa*B/98` deviation and a `61/20` diagonal-clock envelope, the resulting
 Freedman exponent is at least `500`.
 
 No probabilistic clock assertion is made here: the execution proof must still
@@ -236,14 +236,14 @@ abbrev C : ℝ := LongChain91BudgetArithmetic.C
 
 /-- Mean drift after tightening only the reference row-score event from a
 `1/100` allowance to a `1/1000` allowance. -/
-def tightAlpha : ℝ := (968 / 1000) * kappa
+def tightAlpha : ℝ := (123 / 125) * kappa
 
 /-- Number of nonce positions in one message row. -/
 def N : ℝ := (2 : ℝ)^86
 
 /-- Upper bound for `sum_i g_i^2`, certified by the compact schedule. -/
 def diagonalRate : ℝ :=
-  (8 / 25) * (Chain18Compact.L : ℝ) * kappa
+  (33 / 100) * (Chain18Compact.L : ℝ) * kappa
 
 /-- Upper bound for `sum_i p_i*g_i^2`, certified by the compact schedule. -/
 def freshSquareRate : ℝ :=
@@ -254,7 +254,7 @@ def hazardJumpBound : ℝ :=
   collisionScale + 2 * (Chain18Compact.L : ℝ) / N
 
 /-- Deviation allocated to the large replay-hazard martingale. -/
-def largeDeviation (B : ℝ) : ℝ := kappa * B / 100
+def largeDeviation (B : ℝ) : ℝ := kappa * B / 98
 
 /-- Variance envelope after bounding the diagonal and forward clocks by
 `3/2 * diagonalRate * B` each, the self-collision excess by
@@ -297,11 +297,10 @@ theorem tight_mean_margin_le :
     securityWeights.mean + kappa / 1000 ≤ tightAlpha := by
   calc
     securityWeights.mean + kappa / 1000 ≤
-        (967 / 1000) * kappa + kappa / 1000 :=
+        (2453 / 2500) * kappa + kappa / 1000 :=
       add_le_add LongChain91Security.securityWeights_mean le_rfl
-    _ = tightAlpha := by
-      unfold tightAlpha
-      ring
+    _ ≤ tightAlpha := by
+      norm_num [tightAlpha,kappa,Chain18Compact.kappa]
 
 /-! ## Exact identification of the two certified moments -/
 
@@ -355,7 +354,7 @@ theorem freshSquareMass_lt :
 /-- A single diagonal-clock increment has the checked pointwise bound. -/
 theorem collisionMass_lt (i : Fin M) :
     securityWeights.collisionMass i <
-      (13 / 40) * (Chain18Compact.L : ℝ)^2 * kappa := by
+      (33 / 100) * (Chain18Compact.L : ℝ)^2 * kappa := by
   rw [LongChain91CollisionCap.security_collisionMass_eq]
   exact Chain18Compact.actual_diagonal_lt (LongChain91Schedule.tier i)
 
@@ -394,8 +393,8 @@ theorem large_hazard_exponent (B : ℝ) (hB : N / 64 ≤ B) :
         (3 * freshSquareRate +
           (183 / 20) * diagonalRate * B / N^2 +
           3 * collisionScale^2 * B / N +
-          hazardJumpBound * (kappa / 100) / 3) ≤
-        (kappa / 100)^2 * B := by
+          hazardJumpBound * (kappa / 98) / 3) ≤
+        (kappa / 98)^2 * B := by
     norm_num [N, diagonalRate, freshSquareRate, hazardJumpBound,
       collisionScale, kappa, Chain18Compact.L, Chain18Compact.kappa] at hB ⊢
     linarith
@@ -407,10 +406,10 @@ theorem large_hazard_exponent (B : ℝ) (hB : N / 64 ≤ B) :
           (3 * freshSquareRate +
             (183 / 20) * diagonalRate * B / N^2 +
             3 * collisionScale^2 * B / N +
-            hazardJumpBound * (kappa / 100) / 3)) * B := by
+            hazardJumpBound * (kappa / 98) / 3)) * B := by
       unfold hazardVariance largeDeviation
       ring
-    _ ≤ ((kappa / 100)^2 * B) * B := hm
+    _ ≤ ((kappa / 98)^2 * B) * B := hm
     _ = (largeDeviation B)^2 := by
       unfold largeDeviation
       ring
@@ -439,20 +438,20 @@ theorem message_union_margin :
 /-- The relaxed large deviation still leaves a visible strict margin below
 the target security rate. -/
 theorem large_coefficient_tight_identity (K : ℝ) :
-    C * tightAlpha * K + C * (kappa * K / 100) + kappa * K / 1000 =
-      (2423 / 2450) * kappa * K := by
+    C * tightAlpha * K + C * (kappa * K / 98) + kappa * K / 1000 =
+      (121924679 / 122500000) * kappa * K := by
   unfold C tightAlpha LongChain91BudgetArithmetic.C
   ring
 
-theorem authRate_le_C_tightAlpha : kappa / 2 ≤ C * tightAlpha := by
+theorem authRate_le_C_tightAlpha : 3*kappa / 4 ≤ C * tightAlpha := by
   unfold C tightAlpha LongChain91BudgetArithmetic.C
   have hk := LongChain91BudgetArithmetic.kappa_pos.le
   nlinarith
 
 theorem postRate_le_C_tightAlpha :
     LongChain91BudgetArithmetic.postRate ≤ C * tightAlpha := by
-  change kappa / 2 + (99 / 98) * ((471 / 1000) * kappa) ≤
-    (99 / 98) * ((968 / 1000) * kappa)
+  change kappa / 2 + (10001 / 10000) * ((483 / 1000) * kappa) ≤
+    (10001 / 10000) * ((123 / 125) * kappa)
   have hk := LongChain91BudgetArithmetic.kappa_pos.le
   change 0 ≤ kappa at hk
   nlinarith

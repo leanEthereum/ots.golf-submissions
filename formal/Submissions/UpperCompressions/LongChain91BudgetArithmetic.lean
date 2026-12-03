@@ -19,10 +19,10 @@ open scoped BigOperators
 abbrev kappa : ℝ := Chain18Compact.kappa
 
 /-- Common empirical-kernel envelope. -/
-def C : ℝ := 99 / 98
+def C : ℝ := 10001 / 10000
 
 /-- Authentication followed by the completed-row excess payoff. -/
-def postRate : ℝ := kappa / 2 + C * ((471 / 1000) * kappa)
+def postRate : ℝ := kappa / 2 + C * ((483 / 1000) * kappa)
 
 theorem kappa_pos : 0 < kappa := by
   unfold kappa Chain18Compact.kappa
@@ -38,9 +38,9 @@ theorem postRate_nonneg : 0 ≤ postRate := by
 /-- The exact coefficient produced by the small-game kernel envelope, its
 `65/64` stopping factor, the certified mean, and two `1/1000` allowances. -/
 theorem small_coefficient_identity (K : ℝ) :
-    C * (65 / 64) * (967 / 1000) * kappa * K +
+    C * (65 / 64) * (2453 / 2500) * kappa * K +
         2 * (kappa * K / 1000) =
-      (6235189 / 6272000) * kappa * K := by
+      (319561889 / 320000000) * kappa * K := by
   unfold C
   ring
 

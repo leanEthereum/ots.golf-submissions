@@ -17,7 +17,10 @@ open scoped Classical BigOperators ENNReal
 open WeightedReplacement WeightedCompletion
 
 noncomputable section
+variable [OptimalOTS.WeightedConstruction.LongChain91Schedule.ScheduleMaps]
 
+
+set_option Elab.async false
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 100000
 
@@ -254,7 +257,7 @@ theorem rowGood_kernel {D : Type} [Fintype D] [Nonempty D]
     WeightedReplacement.kernel Chain18Compact.L
       (fraction (WeightedReplacement.weakRank rank i ∘ table))
       (fraction (WeightedReplacement.strictRank rank i ∘ table)) ≤
-        (99 / 98 : ℝ) * (referenceWeight i / classProbability i) := by
+        (10001 / 10000 : ℝ) * (referenceWeight i / classProbability i) := by
   apply LongChain91Security.empirical_kernel_le i _ _ _ _ (hg i).1 (hg i).2
   all_goals
     unfold fraction uniformMean
@@ -375,7 +378,7 @@ theorem fullRowBad160_iff (P : Tier → BitVec hashBits → Prop)
   rfl
 
 theorem empiricalDelta_eq :
-    LongChain91Security.empiricalDelta = 1 / (100 * (2 : ℝ)^20) := by
+    LongChain91Security.empiricalDelta = 1 / (11000 * (2 : ℝ)^20) := by
   norm_num [LongChain91Security.empiricalDelta, Chain18Compact.L]
 
 theorem full_table_bad_probability160_explicit
@@ -552,7 +555,7 @@ def prefixWeight (j : Tier) : WeightedRow.Weights (Fin M) :=
   securityWeights.prefixWeights (prefixClasses j)
 
 def prefixBad (m : Message) (j : Tier) (c : hashSpec.QueryCache) : Prop :=
-  (2 : ℝ)^86 / (100 * (2 : ℝ)^20) ≤
+  (2 : ℝ)^86 / (11000 * (2 : ℝ)^20) ≤
     -(prefixWeight j).M1 (seen (WideDomains.rowDomain m) c).card
       (classCounts (WideDomains.rowDomain m) c cacheDecode)
 
@@ -639,7 +642,7 @@ theorem prefix_bound { α : Type } (m : Message) (j : Tier)
     (oa : OracleComp Spec α) (c : hashSpec.QueryCache)
     (hf : ∀ q : Query, q.1 = 342 → c q = none) :
     crossing oa c (prefixBad m j) ≤
-      ENNReal.ofReal (Real.exp (-(2^30 : ℝ))) := by
+      ENNReal.ofReal (Real.exp (-(1024 : ℝ))) := by
   obtain ⟨hq, hk⟩ := row_initial m c hf
   have hfiber : ∀ x,
       ((Finset.univ.filter (fun b : BitVec hashBits => cacheDecode b = x)).card : ℝ) /
@@ -653,8 +656,8 @@ theorem prefix_bound { α : Type } (m : Message) (j : Tier)
     (WideDomains.rowDomain m) (WideDomains.row_card m).le cacheDecode
     hfiber true 1 (by norm_num)
     (securityWeights.prefix_weight_bound (prefixClasses j)) oa c hq hk
-  have he : (1 : ℝ) * (2 : ℝ)^86 / (100 * (2 : ℝ)^20) =
-      (2 : ℝ)^86 / (100 * (2 : ℝ)^20) := by ring
+  have he : (1 : ℝ) * (2 : ℝ)^86 / (11000 * (2 : ℝ)^20) =
+      (2 : ℝ)^86 / (11000 * (2 : ℝ)^20) := by ring
   rw [he] at h
   change crossing oa c (prefixBad m j) ≤ _ at h
   exact h
@@ -824,10 +827,10 @@ def event : BadIndex → hashSpec.QueryCache → Prop
 theorem event_bound { α : Type } (oa : OracleComp Spec α)
     (c : hashSpec.QueryCache)
     (hf : ∀ q : Query, q.1 = 342 → c q = none) (i : BadIndex) :
-    crossing oa c (event i) ≤ ENNReal.ofReal (Real.exp (-(2^25 : ℝ))) := by
-  have h30 : Real.exp (-(2^30 : ℝ)) ≤ Real.exp (-(2^25 : ℝ)) := by
+    crossing oa c (event i) ≤ ENNReal.ofReal (Real.exp (-(1024 : ℝ))) := by
+  have h30 : Real.exp (-(1024 : ℝ)) ≤ Real.exp (-(1024 : ℝ)) := by
     exact Real.exp_le_exp.mpr (by norm_num)
-  have h27 : Real.exp (-(2^27 : ℝ)) ≤ Real.exp (-(2^25 : ℝ)) := by
+  have h27 : Real.exp (-(2^27 : ℝ)) ≤ Real.exp (-(1024 : ℝ)) := by
     exact Real.exp_le_exp.mpr (by norm_num)
   obtain ⟨m, j⟩ := i
   dsimp only [event]
@@ -836,15 +839,15 @@ theorem event_bound { α : Type } (oa : OracleComp Spec α)
       (ENNReal.ofReal_le_ofReal h30)
   · exact (score_bound m oa c hf).trans
       (ENNReal.ofReal_le_ofReal h27)
-  · exact excess_bound m oa c hf
+  · exact (excess_bound m oa c hf).trans (ENNReal.ofReal_le_ofReal (Real.exp_le_exp.mpr (by norm_num)))
 
 def Good (c : hashSpec.QueryCache) : Prop := ∀ i : BadIndex, ¬ event i c
 
 theorem row162_union_margin :
-    (162 * (2^256 : ℝ)) * Real.exp (-(2^25 : ℝ)) ≤
+    (162 * (2^256 : ℝ)) * Real.exp (-(1024 : ℝ)) ≤
       ((2 : ℝ)^512)⁻¹ := by
-  have hexp : Real.exp (-(2^25 : ℝ)) ≤ ((2 : ℝ)^1024)⁻¹ := by
-    have hmono : Real.exp (-(2^25 : ℝ)) ≤ Real.exp (-(1024 : ℝ)) := by
+  have hexp : Real.exp (-(1024 : ℝ)) ≤ ((2 : ℝ)^1024)⁻¹ := by
+    have hmono : Real.exp (-(1024 : ℝ)) ≤ Real.exp (-(1024 : ℝ)) := by
       exact Real.exp_le_exp.mpr (by norm_num)
     have he : (2 : ℝ) ≤ Real.exp 1 := by
       linarith [Real.add_one_le_exp (1 : ℝ)]
@@ -877,16 +880,16 @@ theorem all_crossings { α : Type } (oa : OracleComp Spec α)
       ENNReal.ofReal (((2 : ℝ)^512)⁻¹) := by
   have hu := WeightedOracleExecution.stopped_hit_union_uniform oracleImpl
     (fun i _ c => event i c) oa 0 c
-    (ENNReal.ofReal (Real.exp (-(2^25 : ℝ)))) (event_bound oa c hf)
+    (ENNReal.ofReal (Real.exp (-(1024 : ℝ)))) (event_bound oa c hf)
   calc
     crossing oa c (fun d => ∃ i : BadIndex, event i d) ≤
         (Fintype.card BadIndex : ℝ≥0∞) *
-          ENNReal.ofReal (Real.exp (-(2^25 : ℝ))) := hu
+          ENNReal.ofReal (Real.exp (-(1024 : ℝ))) := hu
     _ = ENNReal.ofReal
-        ((Fintype.card BadIndex : ℝ) * Real.exp (-(2^25 : ℝ))) := by
+        ((Fintype.card BadIndex : ℝ) * Real.exp (-(1024 : ℝ))) := by
       rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_natCast]
     _ = ENNReal.ofReal
-        ((162 * (2^256 : ℝ)) * Real.exp (-(2^25 : ℝ))) := by
+        ((162 * (2^256 : ℝ)) * Real.exp (-(1024 : ℝ))) := by
       congr 2
       norm_num [BadIndex, RowEvent, Message, msgBits, Fintype.card_prod,
         Fintype.card_bitVec]

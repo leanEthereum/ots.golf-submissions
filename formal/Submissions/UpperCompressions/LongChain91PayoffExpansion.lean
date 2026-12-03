@@ -1,3 +1,4 @@
+import Submissions.UpperCompressions.HashH1SignerFailure
 import Submissions.UpperCompressions.LongChain91InitialGame
 import Submissions.UpperCompressions.LongChain91Continuation
 import Submissions.UpperCompressions.ProofBundle11
@@ -11,7 +12,7 @@ hazard, and completion error on the same adaptive execution.
 
 section
 
-/-! The actual adaptive choose program cannot spend the 1223 keygen cost or any
+/-! The actual adaptive choose program cannot spend the 1386 keygen cost or any
 of the all-L signing reserve, even on a raw oracle-answer path. -/
 open OracleSpec OracleComp OracleComp.EvalDist ENNReal
 noncomputable section
@@ -31,14 +32,14 @@ theorem afterChoose_reserve (pk : PublicKey) (ξ : Rec) (x : Message × A.State)
 
 theorem choose_reserved_budget {B : ℕ}
     (hB : CostAtMost (scheme.toAlgorithm.experiment A) B) (pk : PublicKey) :
-    signBudget ≤ B-1223 ∧ CostAtMost (A.choose pk) (B-1223-signBudget) := by
+    signBudget ≤ B-1386 ∧ CostAtMost (A.choose pk) (B-1386-signBudget) := by
   obtain ⟨ξ,hξ⟩ := fiber_nonempty pk
   have hpk := pkOf_of_subset_fiberA (Finset.Subset.refl _) ξ hξ
   have h := (keygen_remaining A hB).2 ξ
-  have hh : CostAtMost (A.choose pk >>= afterChoose A pk (graph.evalRec ξ)) (B-1223) := by
+  have hh : CostAtMost (A.choose pk >>= afterChoose A pk (graph.evalRec ξ)) (B-1386) := by
     simpa only [afterKeygen,hpk] using h
   exact costAtMost_prefix_reserved (A.choose pk) (afterChoose A pk (graph.evalRec ξ)) signBudget
-    (fun x b hb => afterChoose_reserve A pk ξ x b hb) (B-1223) hh
+    (fun x b hb => afterChoose_reserve A pk ξ x b hb) (B-1386) hh
 
 end OptimalOTS.WeightedConstruction.LongChain91InitialGame
 end
@@ -47,7 +48,7 @@ end
 section
 
 /-! The actual first-stage spent budget and actual supported post-sign reserve
-share the public experiment budget after 1223 keygen and all-L signing. -/
+share the public experiment budget after 1386 keygen and all-L signing. -/
 open OracleSpec OracleComp OracleComp.EvalDist ENNReal
 noncomputable section
 open scoped Classical BigOperators
@@ -61,15 +62,15 @@ variable (A : scheme.toAlgorithm.Adversary)
 theorem choose_spent_post_remaining_le {B : ℕ}
     (hB : CostAtMost (scheme.toAlgorithm.experiment A) B) (pk : PublicKey) :
     expectedCharge (fun t => queryCost t) (A.choose pk) ∅ +
-      E (runRemaining (A.choose pk) ∅ (B-1223))
-        (fun r => ((r.2.2-signBudget:ℕ):ℝ≥0∞)) ≤ (B-1223-signBudget:ℕ) := by
+      E (runRemaining (A.choose pk) ∅ (B-1386))
+        (fun r => ((r.2.2-signBudget:ℕ):ℝ≥0∞)) ≤ (B-1386-signBudget:ℕ) := by
   obtain ⟨ξ,hξ⟩ := fiber_nonempty pk
   have hpk := pkOf_of_subset_fiberA (Finset.Subset.refl _) ξ hξ
   have h := (keygen_remaining A hB).2 ξ
-  have hh : CostAtMost (A.choose pk >>= afterChoose A pk (graph.evalRec ξ)) (B-1223) := by
+  have hh : CostAtMost (A.choose pk >>= afterChoose A pk (graph.evalRec ξ)) (B-1386) := by
     simpa only [afterKeygen,hpk] using h
   exact expected_spent_reserved_remaining_le (A.choose pk) (afterChoose A pk (graph.evalRec ξ)) signBudget
-    (fun x b hb => afterChoose_reserve A pk ξ x b hb) ∅ (B-1223) hh
+    (fun x b hb => afterChoose_reserve A pk ξ x b hb) ∅ (B-1386) hh
 
 theorem sum_fiber_weights : (∑ pk : PublicKey, sumW (fiberA pk)) = 1 := by
   unfold sumW fiberA
@@ -98,24 +99,33 @@ attribute [local irreducible] Finset.univ Finset.filter
 def cacheHazard (m : Message) (c : Cache) : ℝ :=
   LongChain91Continuation.cacheHazard m c
 
+def failurePayoff (z : SignedWinner) : ℝ≥0∞ := if z = none then 1 else 0
+
+def failureAt (m : Message) (c : Cache) : ℝ≥0∞ :=
+  outE (loop 86 signedDecode signedTier m signBudget) c failurePayoff
+
 theorem signer_replay_bound (m : Message) (c : Cache) :
     signerAverage m c signBudget (winnerReplay c m) ≤
-      ENNReal.ofReal (C*cacheHazard m c)+ENNReal.ofReal (LongChain91CachedRow.tableFailure m c) := by
+      ENNReal.ofReal (C*cacheHazard m c)+ENNReal.ofReal (LongChain91CachedRow.tableFailure m c)
+        + failureAt m c := by
   rw [signerAverage_eq_actual]
-  have he : winnerReplay c m = LongChain91CachedRow.alternatePayoff m c := by
+  have he : winnerReplay c m = fun z =>
+      LongChain91CachedRow.alternatePayoff m c z + failurePayoff z := by
     funext s
     cases s with
-    | none => rfl
+    | none =>
+      change (1 : ℝ≥0∞) = 0 + 1
+      simp
     | some s =>
       rcases s with ⟨η,i⟩
       rw [LongChain91CachedRow.alternatePayoff_some]
-      rfl
-  rw [he]
-  exact (LongChain91CachedRow.actual_alternative_bound m c).trans ENNReal.ofReal_add_le
+      simp [winnerReplay,failurePayoff,ind]
+  rw [he,outE,auth_E_add]
+  exact add_le_add_left ((LongChain91CachedRow.actual_alternative_bound m c).trans ENNReal.ofReal_add_le) _
 
 theorem signer_excess_bound (m : Message) (c : Cache) (hc : LongChain91Empirical.Good c) :
     signerAverage m c signBudget winnerExcess ≤
-      ENNReal.ofReal (C*((471/1000 : ℝ)*kappa)) +
+      ENNReal.ofReal (C*((483/1000 : ℝ)*kappa)) +
         ENNReal.ofReal (LongChain91CachedRow.tableFailure m c) := by
   rw [signerAverage_eq_actual]
   have he : winnerExcess = (fun s => ENNReal.ofReal (WeightedCompletion.score s
@@ -126,7 +136,7 @@ theorem signer_excess_bound (m : Message) (c : Cache) (hc : LongChain91Empirical
   exact LongChain91Continuation.direct_excess_bound m c hc
 
 theorem concrete_postRate : authRate +
-    ENNReal.ofReal (C*((471/1000 : ℝ)*kappa)) =
+    ENNReal.ofReal (C*((483/1000 : ℝ)*kappa)) =
       ENNReal.ofReal postRate :=
   LongChain91Continuation.concrete_postRate
 
@@ -135,26 +145,26 @@ theorem concrete_continuation_bound (m : Message) (c : Cache) (hc : LongChain91E
     signerAverage m c signBudget (winnerReplay c m) +
       remaining*(authRate+signerAverage m c signBudget winnerExcess) ≤
       ENNReal.ofReal (C*cacheHazard m c)+ENNReal.ofReal postRate*remaining +
-        (1+remaining)*ENNReal.ofReal (LongChain91CachedRow.tableFailure m c) := by
+        (1+remaining)*ENNReal.ofReal (LongChain91CachedRow.tableFailure m c) + failureAt m c := by
   have he : authRate+signerAverage m c signBudget winnerExcess ≤
       ENNReal.ofReal postRate+ENNReal.ofReal (LongChain91CachedRow.tableFailure m c) := by
     calc
-      _ ≤ authRate + (ENNReal.ofReal (C*((471/1000 : ℝ)*kappa)) +
+      _ ≤ authRate + (ENNReal.ofReal (C*((483/1000 : ℝ)*kappa)) +
           ENNReal.ofReal (LongChain91CachedRow.tableFailure m c)) := add_le_add le_rfl (signer_excess_bound m c hc)
       _ = _ := by rw [← add_assoc,concrete_postRate]
   calc
-    _ ≤ (ENNReal.ofReal (C*cacheHazard m c)+ENNReal.ofReal (LongChain91CachedRow.tableFailure m c)) +
+    _ ≤ (ENNReal.ofReal (C*cacheHazard m c)+ENNReal.ofReal (LongChain91CachedRow.tableFailure m c)+failureAt m c) +
         remaining*(ENNReal.ofReal postRate+ENNReal.ofReal (LongChain91CachedRow.tableFailure m c)) :=
       add_le_add (signer_replay_bound m c) (mul_le_mul_right he remaining)
     _ = _ := by ring
 
 def preAuth (A : scheme.toAlgorithm.Adversary) : ℝ≥0∞ :=
-  ∑ pk : PublicKey, (authRate*sumW (fiberA pk))*
+  ∑ pk : PublicKey, (preAuthRate*sumW (fiberA pk))*
     expectedCharge (otherPaid (isIndexLength (msgBits+86))) (A.choose pk) ∅
 
 def weightedClock (A : scheme.toAlgorithm.Adversary) (B : ℕ)
     (F : PublicKey → ((Message × A.State) × Cache × ℕ) → ℝ≥0∞) : ℝ≥0∞ :=
-  ∑ pk : PublicKey, sumW (fiberA pk)*E (runRemaining (A.choose pk) ∅ (B-1223)) (F pk)
+  ∑ pk : PublicKey, sumW (fiberA pk)*E (runRemaining (A.choose pk) ∅ (B-1386)) (F pk)
 
 def gatedHazard (A : scheme.toAlgorithm.Adversary)
     (good : PublicKey → ((Message × A.State) × Cache × ℕ) → Prop)
@@ -173,6 +183,9 @@ def tableError (A : scheme.toAlgorithm.Adversary)
     (_pk : PublicKey) (r : (Message × A.State) × Cache × ℕ) : ℝ≥0∞ :=
   ENNReal.ofReal (LongChain91CachedRow.tableFailure r.1.1 r.2.1)
 
+def failureClock (A : scheme.toAlgorithm.Adversary)
+    (_pk : PublicKey) (r : (Message × A.State) × Cache × ℕ) : ℝ≥0∞ := failureAt r.1.1 r.2.1
+
 theorem gated_payoff_pointwise (A : scheme.toAlgorithm.Adversary) (B : ℕ)
     (good : PublicKey → ((Message × A.State) × Cache × ℕ) → Prop)
     (hgood : ∀ pk r, good pk r → LongChain91Empirical.Good r.2.1)
@@ -180,16 +193,16 @@ theorem gated_payoff_pointwise (A : scheme.toAlgorithm.Adversary) (B : ℕ)
     (hr : r.2.2-signBudget ≤ B) :
     gatedContinuationPayoff A good pk r ≤ sumW (fiberA pk)*
       (gatedHazard A good pk r+ENNReal.ofReal postRate*postRemaining A pk r+
-        badGate A good pk r+(1+B)*tableError A pk r) := by
+        badGate A good pk r+(1+B)*tableError A pk r+failureClock A pk r) := by
   by_cases hg : good pk r
-  · simp only [gatedContinuationPayoff,gatedHazard,badGate,if_pos hg,add_zero,postRemaining,tableError]
+  · simp only [gatedContinuationPayoff,gatedHazard,badGate,if_pos hg,add_zero,postRemaining,tableError,failureClock]
     apply mul_le_mul_right
     refine (concrete_continuation_bound r.1.1 r.2.1 (hgood pk r hg) _).trans ?_
     gcongr
   · simp only [gatedContinuationPayoff,gatedHazard,badGate,if_neg hg,zero_add,mul_one]
     calc
       _ = sumW (fiberA pk)*1 := by rw [mul_one]
-      _ ≤ _ := mul_le_mul_right (le_add_right le_add_self) _
+      _ ≤ _ := mul_le_mul_right (le_add_right (le_add_right le_add_self)) _
 
 theorem weightedClock_add (A : scheme.toAlgorithm.Adversary) (B : ℕ)
     (F G : PublicKey → ((Message × A.State) × Cache × ℕ) → ℝ≥0∞) :
@@ -207,13 +220,25 @@ theorem weightedClock_const_mul (A : scheme.toAlgorithm.Adversary) (B : ℕ) (a 
 
 theorem weightedClock_tableError_le (A : scheme.toAlgorithm.Adversary) (B : ℕ) :
     weightedClock A B (tableError A) ≤ (2:ℝ≥0∞)⁻¹^760 := by
-  have htail (pk : PublicKey) : E (runRemaining (A.choose pk) ∅ (B-1223)) (tableError A pk) ≤
+  have htail (pk : PublicKey) : E (runRemaining (A.choose pk) ∅ (B-1386)) (tableError A pk) ≤
       (2:ℝ≥0∞)⁻¹^760 := by
     have h := LongChain91CachedRow.tableFailure_average (A.choose pk) (fun x => x.1) ∅ (fun _ _ => rfl)
-    rw [← runRemaining_project (A.choose pk) ∅ (B-1223),E_map] at h
+    rw [← runRemaining_project (A.choose pk) ∅ (B-1386),E_map] at h
     exact h
   calc
     _ ≤ ∑ pk : PublicKey, sumW (fiberA pk)*((2:ℝ≥0∞)⁻¹^760) :=
+      Finset.sum_le_sum fun pk _ => mul_le_mul_right (htail pk) _
+    _ = _ := by rw [← Finset.sum_mul,sum_fiber_weights,one_mul]
+
+theorem weightedClock_failure_le (A : scheme.toAlgorithm.Adversary) (B : ℕ) :
+    weightedClock A B (failureClock A) ≤ CryptoOps.HashH1.jointReserve := by
+  have htail (pk : PublicKey) :
+      E (runRemaining (A.choose pk) ∅ (B-1386)) (failureClock A pk) ≤ CryptoOps.HashH1.jointReserve := by
+    have h := CryptoOps.HashH1.signing_failure_after_choose (A.choose pk) Prod.fst ∅ (fun _ => rfl)
+    rw [← runRemaining_project (A.choose pk) ∅ (B-1386),E_map] at h
+    exact h
+  calc
+    _ ≤ ∑ pk : PublicKey, sumW (fiberA pk)*CryptoOps.HashH1.jointReserve :=
       Finset.sum_le_sum fun pk _ => mul_le_mul_right (htail pk) _
     _ = _ := by rw [← Finset.sum_mul,sum_fiber_weights,one_mul]
 
@@ -228,12 +253,12 @@ theorem global_actual_payoff_expanded (A : scheme.toAlgorithm.Adversary) {B : �
     E (run (scheme.toAlgorithm.experiment A) ∅) successValue ≤
       preAuth A+weightedClock A B (gatedHazard A good)+
       ENNReal.ofReal postRate*weightedClock A B (postRemaining A)+
-      weightedClock A B (badGate A good)+(1+B)*((2:ℝ≥0∞)⁻¹^760) := by
+      weightedClock A B (badGate A good)+(1+B)*((2:ℝ≥0∞)⁻¹^760)+CryptoOps.HashH1.jointReserve := by
   have h := global_actual_game_payoff_gated A hB good
-  have hp : (∑ pk : PublicKey, E (runRemaining (A.choose pk) ∅ (B-1223))
+  have hp : (∑ pk : PublicKey, E (runRemaining (A.choose pk) ∅ (B-1386))
       (gatedContinuationPayoff A good pk)) ≤
       weightedClock A B (fun pk r => gatedHazard A good pk r+
-        ENNReal.ofReal postRate*postRemaining A pk r+badGate A good pk r+(1+B)*tableError A pk r) := by
+        ENNReal.ofReal postRate*postRemaining A pk r+badGate A good pk r+(1+B)*tableError A pk r+failureClock A pk r) := by
     apply Finset.sum_le_sum
     intro pk _
     rw [E_const_mul]
@@ -242,13 +267,13 @@ theorem global_actual_payoff_expanded (A : scheme.toAlgorithm.Adversary) {B : �
     apply gated_payoff_pointwise A B good hgood pk r
     exact (Nat.sub_le _ _).trans ((experiment_choose_reserve A hB pk r hr).2.1.trans (Nat.sub_le _ _))
   refine (h.trans (add_le_add le_rfl hp)).trans ?_
-  rw [weightedClock_add,weightedClock_add,weightedClock_add,
+  rw [weightedClock_add,weightedClock_add,weightedClock_add,weightedClock_add,
     weightedClock_const_mul,weightedClock_const_mul]
   calc
     _ = preAuth A+weightedClock A B (gatedHazard A good)+
         ENNReal.ofReal postRate*weightedClock A B (postRemaining A)+
-        weightedClock A B (badGate A good)+(1+B)*weightedClock A B (tableError A) := by unfold preAuth; ring
-    _ ≤ _ := add_le_add le_rfl (mul_le_mul_right (weightedClock_tableError_le A B) (1+B))
+        weightedClock A B (badGate A good)+(1+B)*weightedClock A B (tableError A)+weightedClock A B (failureClock A) := by unfold preAuth; ring
+    _ ≤ _ := add_le_add (add_le_add le_rfl (mul_le_mul_right (weightedClock_tableError_le A B) (1+B))) (weightedClock_failure_le A B)
 
 end OptimalOTS.WeightedConstruction.LongChain91
 end

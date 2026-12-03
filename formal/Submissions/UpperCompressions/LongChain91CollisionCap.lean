@@ -262,7 +262,7 @@ set_option maxHeartbeats 2000000
 
 /-- A uniform upper bound for every capped self-collision increment. -/
 def collisionJumpBound : ℝ :=
-  332 * (Chain18Compact.L : ℝ) ^ 2 * Chain18Compact.kappa
+  340 * (Chain18Compact.L : ℝ) ^ 2 * Chain18Compact.kappa
 
 theorem collisionJumpBound_nonneg : 0 ≤ collisionJumpBound := by
   unfold collisionJumpBound Chain18Compact.kappa
@@ -273,7 +273,7 @@ theorem collisionJumpBound_nonneg : 0 ≤ collisionJumpBound := by
 theorem capTier_kernel_numerator (j : Chain18Compact.Tier) :
     2 * capTier j * Chain18Compact.aliases j *
         Chain18Compact.kernelNumerator j ^ 2 * 2 ^ 127 ≤
-      332 * Chain18Compact.L ^ 2 * Chain18Compact.R *
+      340 * Chain18Compact.L ^ 2 * Chain18Compact.R *
         Chain18Compact.KQ ^ 2 := by
   revert j
   decide +kernel
@@ -286,7 +286,7 @@ theorem capTier_kernelUpper_le (j : Chain18Compact.Tier) :
   have hcast :
       ((2 * capTier j * Chain18Compact.aliases j *
           Chain18Compact.kernelNumerator j ^ 2 * 2 ^ 127 : ℕ) : ℝ) ≤
-        ((332 * Chain18Compact.L ^ 2 * Chain18Compact.R *
+        ((340 * Chain18Compact.L ^ 2 * Chain18Compact.R *
           Chain18Compact.KQ ^ 2 : ℕ) : ℝ) := by
     exact_mod_cast hnat
   have hR : 0 < (Chain18Compact.R : ℝ) := by
@@ -308,7 +308,7 @@ theorem capTier_kernelUpper_le (j : Chain18Compact.Tier) :
   apply (div_le_iff₀ (mul_pos hR (sq_pos_of_pos hK))).2
   rw [show collisionJumpBound *
       ((Chain18Compact.R : ℝ) * (Chain18Compact.KQ : ℝ) ^ 2) =
-      ((332 : ℝ) * (Chain18Compact.L : ℝ) ^ 2 *
+      ((340 : ℝ) * (Chain18Compact.L : ℝ) ^ 2 *
         ((Chain18Compact.R : ℝ) * (Chain18Compact.KQ : ℝ) ^ 2)) /
           (2 : ℝ) ^ 127 by
     unfold collisionJumpBound Chain18Compact.kappa

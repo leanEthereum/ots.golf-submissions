@@ -495,9 +495,9 @@ theorem append_right_injective (m : Message) :
   simpa only [BitVec.getLsbD_append, if_pos hi] using hh
 
 theorem concrete_row_exponent :
-    Real.exp (-((Fintype.card (BitVec 86):ℝ)*(1/(100*(2:ℝ)^20))^2/4)) ≤
+    Real.exp (-((Fintype.card (BitVec 86):ℝ)*(1/(11000*(2:ℝ)^20))^2/4)) ≤
       (2:ℝ)⁻¹^1024 := by
-  have hnum : (1024:ℝ) ≤ (Fintype.card (BitVec 86):ℝ)*(1/(100*(2:ℝ)^20))^2/4 := by
+  have hnum : (1024:ℝ) ≤ (Fintype.card (BitVec 86):ℝ)*(1/(11000*(2:ℝ)^20))^2/4 := by
     norm_num
   have hexp : 2 ≤ Real.exp 1 := by linarith [Real.add_one_le_exp (1:ℝ)]
   calc

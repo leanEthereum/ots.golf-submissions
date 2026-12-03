@@ -53,7 +53,7 @@ def collisionWeights : WeightedRow.Weights (Fin M) :=
 
 /-- Pointwise bound for one diagonal increment. -/
 def diagonalJump : ℝ :=
-  (13 / 40) * (Chain18Compact.L : ℝ)^2 * kappa
+  (33 / 100) * (Chain18Compact.L : ℝ)^2 * kappa
 
 /-- Exponential parameter used by the global score boundary. -/
 def diagonalTheta : ℝ := 1 / (3 * diagonalJump)

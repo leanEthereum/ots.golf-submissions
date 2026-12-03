@@ -24,7 +24,7 @@ open LongChain91 WeightedReference
 /-- Every typed adversarial experiment pays the concrete graph key-generation
 cost before running the adversary. -/
 theorem experiment_budget (A : typed.Adversary) (B : ℕ)
-    (hB : CostAtMost (typed.experiment A) B) : 1223 ≤ B := by
+    (hB : CostAtMost (typed.experiment A) B) : 1386 ≤ B := by
   have h := GraphKeygenBridge.costAtMost_keygen_bind
     scheme.graph scheme.publicKey _ hB
   rw [scheme_keygenCost] at h
@@ -32,13 +32,13 @@ theorem experiment_budget (A : typed.Adversary) (B : ℕ)
 
 /-- The small-budget coefficient is strictly below the target coefficient. -/
 theorem small_strict (K : ℝ) (hK : 0 < K) :
-    (6235189 : ℝ) / 6272000 * kappa * K < kappa * K := by
+    (319641889 : ℝ) / 320000000 * kappa * K < kappa * K := by
   have hk : 0 < kappa * K := mul_pos (by norm_num [kappa]) hK
   nlinarith
 
 /-- The large-budget coefficient is strictly below the target coefficient. -/
 theorem large_strict (K : ℝ) (hK : 0 < K) :
-    (2423 : ℝ) / 2450 * kappa * K < kappa * K := by
+    (15244413 : ℝ) / 15312500 * kappa * K < kappa * K := by
   have hk : 0 < kappa * K := mul_pos (by norm_num [kappa]) hK
   nlinarith
 
@@ -77,7 +77,7 @@ def SmallActualGameBound : Prop :=
     (B : ℝ) ≤ (2 : ℝ) ^ 86 / 64 →
     B ≤ 2 ^ 127 →
     E (run (typed.experiment A) ∅) (fun x => successValue x.1) ≤
-      ENNReal.ofReal ((6235189 : ℝ) / 6272000 * kappa * (B : ℝ))
+      ENNReal.ofReal ((319641889 : ℝ) / 320000000 * kappa * (B : ℝ))
 
 /-- The actual-game estimate required from the row threshold through the
 inverse security-rate endpoint. -/
@@ -87,7 +87,7 @@ def LargeActualGameBound : Prop :=
     (2 : ℝ) ^ 86 / 64 ≤ (B : ℝ) →
     B ≤ 2 ^ 127 →
     E (run (typed.experiment A) ∅) (fun x => successValue x.1) ≤
-      ENNReal.ofReal ((2423 : ℝ) / 2450 * kappa * (B : ℝ))
+      ENNReal.ofReal ((15244413 : ℝ) / 15312500 * kappa * (B : ℝ))
 
 theorem probTrue_eq_success (oa : OracleComp Spec Bool) :
     probTrue oa = E (run oa ∅) (fun x => successValue x.1) := by
@@ -110,7 +110,7 @@ theorem typed_secure_of_bounds
     (small : SmallActualGameBound)
     (large : LargeActualGameBound) : typed.Secure := by
   intro A B hB
-  have hbudget : 1223 ≤ B := experiment_budget A B hB
+  have hbudget : 1386 ≤ B := experiment_budget A B hB
   have hpos : 0 < (B : ℝ) := by
     exact_mod_cast (show 0 < B by omega)
   have hrate : 0 < kappa * (B : ℝ) :=

@@ -262,16 +262,16 @@ G=Lκ for rowS or rowU. The counted finite-domain restriction is explicit. -/
 theorem mixed_row (lower : Bool) (G : ℝ) (hG : 0 < G) (hg : ∀ i, w.g i ≤ G)
     (oa : OracleComp OptimalOTS.Spec α) (s₀ : S)
     (hq0 : qCount s₀ = 0) (hk0 : counts s₀ = fun _ => 0) :
-    let a := G*(2^86:ℝ)/(100*(2^20:ℝ))
+    let a := G*(2^86:ℝ)/(11000*(2^20:ℝ))
     let hit := fun (_ : ℕ) (s : S) =>
       (qCount s:ℝ) ≤ 2^86 ∧ a ≤ signedM1 w qCount counts lower s
     let kill := fun (_ : ℕ) (s : S) => (2^86:ℝ) < (qCount s:ℝ)
     Pr[fun out => out.2.status = .hit |
       (simulateQ (stoppedImpl impl hit kill) oa).run (classify hit kill 0 s₀)] ≤
-      ENNReal.ofReal (Real.exp (-(2^30:ℝ))) := by
+      ENNReal.ofReal (Real.exp (-(1024:ℝ))) := by
   obtain ⟨ha, hv, he⟩ := mixed_row_exponent G hG
   have hx := row_freedman w impl qCount counts fresh hlaw lower G (2^86:ℝ)
-    (G*(2^86:ℝ)/(100*(2^20:ℝ))) hG hg (by positivity) ha oa s₀ hq0 hk0
+    (G*(2^86:ℝ)/(11000*(2^20:ℝ))) hG hg (by positivity) ha oa s₀ hq0 hk0
   apply hx.trans
   apply ENNReal.ofReal_le_ofReal
   apply Real.exp_le_exp.mpr
@@ -395,22 +395,22 @@ theorem row_score (w : WeightedRow.Weights ι)
     (oa : OracleComp OptimalOTS.Spec α) (cache : OptimalOTS.hashSpec.QueryCache)
     (hq0 : (seen A cache).card = 0) (hk0 : classCounts A cache decode = fun _ => 0) :
     let hit := fun (_ : ℕ) (c : OptimalOTS.hashSpec.QueryCache) =>
-      G*(2^86:ℝ)/(100*(2^20:ℝ)) ≤
+      G*(2^86:ℝ)/(11000*(2^20:ℝ)) ≤
         signedM1 w (fun c => (seen A c).card) (fun c => classCounts A c decode) lower c
     let kill := fun (_ : ℕ) (_ : OptimalOTS.hashSpec.QueryCache) => False
     Pr[fun out => out.2.status = .hit |
       (simulateQ (stoppedImpl OptimalOTS.oracleImpl hit kill) oa).run (classify hit kill 0 cache)] ≤
-      ENNReal.ofReal (Real.exp (-(2^30:ℝ))) := by
+      ENNReal.ofReal (Real.exp (-(1024:ℝ))) := by
   have hx := WeightedActualScore.mixed_row w OptimalOTS.oracleImpl
     (fun c => (seen A c).card) (fun c => classCounts A c decode)
     (protectedFresh A) (query_law w A decode hfiber) lower G hG hg oa cache hq0 hk0
   have hcap (c : OptimalOTS.hashSpec.QueryCache) : ((seen A c).card:ℝ) ≤ 2^86 := by
     exact_mod_cast (seen_card_le A c).trans hcard
   have hhit : (fun (_ : ℕ) (c : OptimalOTS.hashSpec.QueryCache) =>
-      ((seen A c).card:ℝ) ≤ 2^86 ∧ G*(2^86:ℝ)/(100*(2^20:ℝ)) ≤
+      ((seen A c).card:ℝ) ≤ 2^86 ∧ G*(2^86:ℝ)/(11000*(2^20:ℝ)) ≤
         signedM1 w (fun c => (seen A c).card) (fun c => classCounts A c decode) lower c) =
       (fun (_ : ℕ) (c : OptimalOTS.hashSpec.QueryCache) =>
-        G*(2^86:ℝ)/(100*(2^20:ℝ)) ≤
+        G*(2^86:ℝ)/(11000*(2^20:ℝ)) ≤
           signedM1 w (fun c => (seen A c).card) (fun c => classCounts A c decode) lower c) := by
     funext n c
     apply propext
