@@ -142,14 +142,14 @@ its input, read by no other node. -/
 def exclOf : Name → Name
   | .ch b k t => prev b k t
   | .hh b j => (kid j 2).name b
-  | .rh => .hv 0 (top 6)
+  | .rh => .hv 0 (top 2)
   | n => n
 
 /-- The independent record coordinate behind the exclusive kid. -/
 def coordOf : Name → Name
   | .ch b k t => if h : t.val = 0 then .src b k else .ch b k ⟨t.val - 1, by omega⟩
   | .hh b j => (kid j 2).coord b
-  | .rh => .hh 0 (top 6)
+  | .rh => .hh 0 (top 2)
   | n => n
 
 theorem hashParent_isSome_iff (h : Name) :
@@ -196,23 +196,22 @@ theorem len_of_hashParent {h p : Name} (hp : hashParent h = some p) :
     h.len = 256 := by
   cases h <;> simp_all [hashParent, Name.len]
 
-/-- Chain steps, ternary nodes and the seven-input root read 145, 403 and
-919 bits. -/
+/-- Chain steps read 145 bits; ternary nodes and the three-input root read 403. -/
 theorem len_hashParent_cases {h p : Name} (hp : hashParent h = some p) :
-    p.len = 145 ∨ p.len = 403 ∨ p.len = 919 := by
+    p.len = 145 ∨ p.len = 403 := by
   cases h <;> simp only [hashParent, Option.some.injEq, reduceCtorEq] at hp <;>
     subst hp <;> simp [Name.len]
 
 theorem len_hashParent_ne_129 {h p : Name} (hp : hashParent h = some p) :
     p.len ≠ 129 := by
-  rcases len_hashParent_cases hp with e | e | e <;> omega
+  rcases len_hashParent_cases hp with e | e <;> omega
 
 /-- No graph hash input has the 342-bit index-query length. -/
 theorem len_hashParent_ne_enc {h p : Name} (hp : hashParent h = some p) :
     p.len ≠ msgBits + 86 := by
   have he : msgBits + 86 = 342 := rfl
   rw [he]
-  rcases len_hashParent_cases hp with h | h | h <;> omega
+  rcases len_hashParent_cases hp with h | h <;> omega
 
 theorem cost_hashParent {h p : Name} (hp : hashParent h = some p) :
     p.cost = 0 := by
@@ -311,7 +310,7 @@ theorem not_mem_parents_src (b : Fin 1) (k : Fin 42) (n : Name) :
   simp [parents]
 
 /-- A root input is the value of a block top. -/
-theorem rootIn_eq_kidName (r : Fin 7) : ∃ b s, rootIn r = (Kid.h (top s)).name b :=
+theorem rootIn_eq_kidName (r : Fin 3) : ∃ b s, rootIn r = (Kid.h (top s)).name b :=
   ⟨_, _, rfl⟩
 
 /-- The inputs of a compression node are sources or value nodes. -/
@@ -383,7 +382,7 @@ theorem exclOf_mem {h p : Name} (hp : hashParent h = some p) :
     exclOf h ∈ parents p := by
   cases h <;> simp only [hashParent, Option.some.injEq, reduceCtorEq] at hp <;>
     subst hp <;> simp [exclOf, parents]
-  exact ⟨6, rfl⟩
+  exact ⟨2, rfl⟩
 
 theorem prev_ne_chainEnd (b b' : Fin 1) (k k' : Fin 42) (t : Fin 24) :
     prev b k t ≠ .cv b' k' 23 := by
@@ -446,9 +445,9 @@ theorem compress_reader_of_exclOf {h p h' m : Name} (hp : hashParent h = some p)
     rw [e] at hr
     exact absurd (kidName_injective hr).2.symm (kid_ne_top _ _ s)
   · simp only [parents, Finset.mem_singleton] at hm
-    exact absurd hm.symm (prev_ne_kidName _ _ _ _ (Kid.h (top 6)))
+    exact absurd hm.symm (prev_ne_kidName _ _ _ _ (Kid.h (top 2)))
   · obtain ⟨a, ha⟩ := (mem_parents_hc _ _ _).1 hm
-    exact absurd (kidName_injective (κ' := Kid.h (top 6)) ha).2 (kid_ne_top _ a 6)
+    exact absurd (kidName_injective (κ' := Kid.h (top 2)) ha).2 (kid_ne_top _ a 2)
   · rfl
 
 /-- The exclusive kid is read only by the input of its hash node. -/
@@ -915,25 +914,47 @@ theorem epsilon_le_query_cost (q : Query) :
   simpa only [mul_one] using mul_le_mul_of_nonneg_left hc
     (show (0 : ℝ≥0∞) ≤ ε from zero_le)
 
-theorem sprRate_le_query_cost {h p : Name} (hp : hashParent h = some p)
-    (q : Query) (hlen : q.1 = p.len) :
-    sprRate h ≤ ε * (blockCost q.1 : ℝ≥0∞) := by
+/-- The root binds 128 bits, so its second-preimage rate is two epsilons no
+matter how many blocks the root input spans. -/
+theorem sprRate_le_two_epsilon (h : Name) : sprRate h ≤ ε + ε := by
+  unfold sprRate
+  split_ifs
+  · exact le_rfl
+  · exact le_self_add
+
+theorem sprRate_le_query_cost_of_ne {h : Name} (hh : h ≠ Name.rh)
+    (q : Query) : sprRate h ≤ ε * (blockCost q.1 : ℝ≥0∞) := by
+  rw [sprRate, if_neg hh]
+  exact epsilon_le_query_cost q
+
+/-- Charge of one fresh answer to the second-preimage event: two epsilons for
+a query tagged as the root hash, one epsilon per block otherwise. -/
+def sprCharge (q : Query) : ℝ≥0∞ :=
+  if tagNat q = Name.rh.idx then ε + ε else ε * (blockCost q.1 : ℝ≥0∞)
+
+theorem sprCharge_of_root {q : Query} (h : tagNat q = Name.rh.idx) :
+    sprCharge q = ε + ε := by
+  rw [sprCharge, if_pos h]
+
+theorem sprCharge_of_ne {q : Query} (h : tagNat q ≠ Name.rh.idx) :
+    sprCharge q = ε * (blockCost q.1 : ℝ≥0∞) := by
+  rw [sprCharge, if_neg h]
+
+theorem sprRate_le_sprCharge {h : Name} (q : Query)
+    (htag : tagNat q = h.idx) : sprRate h ≤ sprCharge q := by
   by_cases hh : h = Name.rh
-  · subst h
-    simp only [hashParent, Option.some.injEq] at hp
-    subst p
-    rw [sprRate, if_pos rfl, hlen]
-    change ε + ε ≤ ε * (blockCost 919 : ℝ≥0∞)
-    have hc : blockCost 919 = 2 := by norm_num [blockCost, blockBits]
-    rw [hc, Nat.cast_ofNat]
-    exact (mul_two ε).ge
-  · rw [sprRate, if_neg hh]
-    exact epsilon_le_query_cost q
+  · subst hh
+    rw [sprCharge_of_root htag]
+    exact sprRate_le_two_epsilon _
+  · have hne : tagNat q ≠ Name.rh.idx := fun e =>
+      hh (Name.idx_injective (htag.symm.trans e))
+    rw [sprCharge_of_ne hne]
+    exact sprRate_le_query_cost_of_ne hh q
 
 theorem spr_charge (c : Cache) (ξ : Rec) (q : Query) (_hq : c q = none) :
     ∑ b : BitVec 256, (Fintype.card (BitVec 256) : ℝ≥0∞)⁻¹ *
       (if Spr (c.cacheQuery q b) ξ then 1 else 0) ≤
-        (if Spr c ξ then 1 else 0) + ε * (blockCost q.1 : ℝ≥0∞) := by
+        (if Spr c ξ then 1 else 0) + sprCharge q := by
   by_cases hs : Spr c ξ
   · rw [if_pos hs]
     calc
@@ -962,7 +983,7 @@ theorem spr_charge (c : Cache) (ξ : Rec) (q : Query) (_hq : c q = none) :
         exact (hs ⟨h, p, hp, u, hu, htag, b', hb', ht⟩).elim
     by_cases hex : ∃ h₀ p₀, hashParent h₀ = some p₀ ∧
         q.1 = p₀.len ∧ tagNat q = h₀.idx
-    · obtain ⟨h₀, p₀, hp₀, hlen₀, hq₀⟩ := hex
+    · obtain ⟨h₀, _, _, _, hq₀⟩ := hex
       have key' : ∀ b, Spr (c.cacheQuery q b) ξ →
           bindingValue h₀ b = bindingValue h₀ (ξ.2 h₀.fin) := by
         intro b hb
@@ -987,7 +1008,7 @@ theorem spr_charge (c : Cache) (ξ : Rec) (q : Query) (_hq : c q = none) :
               bindingValue h₀ b = bindingValue h₀ (ξ.2 h₀.fin)).card : ℝ≥0∞) := by
               rw [← Finset.mul_sum, Finset.sum_boole]
         _ = sprRate h₀ := by rw [binding_fiber, inv_card_binding]
-        _ ≤ _ := sprRate_le_query_cost hp₀ q hlen₀
+        _ ≤ _ := sprRate_le_sprCharge q hq₀
     · have hno : ∀ b, ¬ Spr (c.cacheQuery q b) ξ := fun b hb => by
         obtain ⟨h, p, hp, hlen, htag, _⟩ := key b hb
         exact hex ⟨h, p, hp, hlen, htag⟩
@@ -1020,6 +1041,58 @@ theorem authentication_charge_budget (q : Query) :
       add_le_add (epsilon_le_query_cost q) le_rfl
     _ = (ε + ε) * (blockCost q.1 : ℝ≥0∞) := (add_mul ..).symm
     _ = _ := by rw [two_epsilon_eq_half_kappa]; rfl
+
+theorem authRate_eq_two_epsilon : authRate = ε + ε := by
+  unfold authRate
+  exact two_epsilon_eq_half_kappa.symm
+
+/-- Pre-signature and failed-signature charge rate, `3ε = 3κ/4`. A hidden
+point of the root hash can still be hit while the signing cut is unknown, so
+the hit term is charged next to the full second-preimage charge. -/
+def preRate : ℝ≥0∞ := ε + ε + ε
+
+theorem one_le_blockCost (q : Query) : (1 : ℝ≥0∞) ≤ (blockCost q.1 : ℝ≥0∞) := by
+  exact_mod_cast Nat.le_max_left 1 ((q.1 + blockBits - 1) / blockBits)
+
+theorem preRate_eq : preRate = authRate + ε := by
+  rw [authRate_eq_two_epsilon]
+  rfl
+
+theorem preRate_budget {b : ℝ≥0∞} (hb : 1 ≤ b) :
+    ε + (ε + ε) * b ≤ preRate * b := by
+  have h1 : ε ≤ ε * b := by
+    simpa only [mul_one] using mul_le_mul_right hb ε
+  calc
+    ε + (ε + ε) * b ≤ ε * b + (ε + ε) * b := add_le_add_left h1 _
+    _ = preRate * b := by rw [preRate]; ring
+
+theorem sprCharge_le_two_mul (q : Query) :
+    sprCharge q ≤ (ε + ε) * (blockCost q.1 : ℝ≥0∞) := by
+  unfold sprCharge
+  split_ifs
+  · simpa only [mul_one] using mul_le_mul_right (one_le_blockCost q) (ε + ε)
+  · rw [add_mul]
+    exact le_self_add
+
+/-- Before the signature (and after a failed one) every paid compression is
+charged `preRate`, whatever the block count of the root. -/
+theorem presign_charge_budget (q : Query) :
+    ε + sprCharge q ≤ preRate * (blockCost q.1 : ℝ≥0∞) :=
+  (add_le_add_right (sprCharge_le_two_mul q) ε).trans
+    (preRate_budget (one_le_blockCost q))
+
+/-- A signed cut exposes the root hash, so a root-tagged query has no hidden
+hit: the second-preimage charge alone pays `authRate`. -/
+theorem signed_root_charge_budget {q : Query}
+    (h : tagNat q = Name.rh.idx) :
+    sprCharge q ≤ authRate * (blockCost q.1 : ℝ≥0∞) := by
+  rw [sprCharge_of_root h, authRate_eq_two_epsilon]
+  simpa only [mul_one] using mul_le_mul_right (one_le_blockCost q) (ε + ε)
+
+theorem signed_charge_budget {q : Query} (h : tagNat q ≠ Name.rh.idx) :
+    ε + sprCharge q ≤ authRate * (blockCost q.1 : ℝ≥0∞) := by
+  rw [sprCharge_of_ne h]
+  exact authentication_charge_budget q
 
 /-! ## Authentication potential and free index queries -/
 

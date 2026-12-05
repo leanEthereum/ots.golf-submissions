@@ -211,7 +211,7 @@ The small stopped-payoff endpoint reaches its `65/64` factor at the split
 `B <= 2^86/64`.  This file records the exact constants needed on the other
 side of that split.  In particular, the finite schedule already certifies the
 two square moments used by the equality-only variance clock.  With a
-`kappa*B/100` deviation and a `61/20` diagonal-clock envelope, the resulting
+`kappa*B/98` deviation and a `61/20` diagonal-clock envelope, the resulting
 Freedman exponent is at least `500`.
 
 No probabilistic clock assertion is made here: the execution proof must still
@@ -236,14 +236,14 @@ abbrev C : ℝ := LongChain91BudgetArithmetic.C
 
 /-- Mean drift after tightening only the reference row-score event from a
 `1/100` allowance to a `1/1000` allowance. -/
-def tightAlpha : ℝ := (968 / 1000) * kappa
+def tightAlpha : ℝ := (978 / 1000) * kappa
 
 /-- Number of nonce positions in one message row. -/
 def N : ℝ := (2 : ℝ)^86
 
 /-- Upper bound for `sum_i g_i^2`, certified by the compact schedule. -/
 def diagonalRate : ℝ :=
-  (8 / 25) * (Chain18Compact.L : ℝ) * kappa
+  (161 / 500) * (Chain18Compact.L : ℝ) * kappa
 
 /-- Upper bound for `sum_i p_i*g_i^2`, certified by the compact schedule. -/
 def freshSquareRate : ℝ :=
@@ -254,7 +254,7 @@ def hazardJumpBound : ℝ :=
   collisionScale + 2 * (Chain18Compact.L : ℝ) / N
 
 /-- Deviation allocated to the large replay-hazard martingale. -/
-def largeDeviation (B : ℝ) : ℝ := kappa * B / 100
+def largeDeviation (B : ℝ) : ℝ := kappa * B / 98
 
 /-- Variance envelope after bounding the diagonal and forward clocks by
 `3/2 * diagonalRate * B` each, the self-collision excess by
@@ -297,7 +297,7 @@ theorem tight_mean_margin_le :
     securityWeights.mean + kappa / 1000 ≤ tightAlpha := by
   calc
     securityWeights.mean + kappa / 1000 ≤
-        (967 / 1000) * kappa + kappa / 1000 :=
+        (977 / 1000) * kappa + kappa / 1000 :=
       add_le_add LongChain91Security.securityWeights_mean le_rfl
     _ = tightAlpha := by
       unfold tightAlpha
@@ -355,7 +355,7 @@ theorem freshSquareMass_lt :
 /-- A single diagonal-clock increment has the checked pointwise bound. -/
 theorem collisionMass_lt (i : Fin M) :
     securityWeights.collisionMass i <
-      (13 / 40) * (Chain18Compact.L : ℝ)^2 * kappa := by
+      (163 / 500) * (Chain18Compact.L : ℝ)^2 * kappa := by
   rw [LongChain91CollisionCap.security_collisionMass_eq]
   exact Chain18Compact.actual_diagonal_lt (LongChain91Schedule.tier i)
 
@@ -394,8 +394,8 @@ theorem large_hazard_exponent (B : ℝ) (hB : N / 64 ≤ B) :
         (3 * freshSquareRate +
           (183 / 20) * diagonalRate * B / N^2 +
           3 * collisionScale^2 * B / N +
-          hazardJumpBound * (kappa / 100) / 3) ≤
-        (kappa / 100)^2 * B := by
+          hazardJumpBound * (kappa / 98) / 3) ≤
+        (kappa / 98)^2 * B := by
     norm_num [N, diagonalRate, freshSquareRate, hazardJumpBound,
       collisionScale, kappa, Chain18Compact.L, Chain18Compact.kappa] at hB ⊢
     linarith
@@ -407,10 +407,10 @@ theorem large_hazard_exponent (B : ℝ) (hB : N / 64 ≤ B) :
           (3 * freshSquareRate +
             (183 / 20) * diagonalRate * B / N^2 +
             3 * collisionScale^2 * B / N +
-            hazardJumpBound * (kappa / 100) / 3)) * B := by
+            hazardJumpBound * (kappa / 98) / 3)) * B := by
       unfold hazardVariance largeDeviation
       ring
-    _ ≤ ((kappa / 100)^2 * B) * B := hm
+    _ ≤ ((kappa / 98)^2 * B) * B := hm
     _ = (largeDeviation B)^2 := by
       unfold largeDeviation
       ring
@@ -438,32 +438,39 @@ theorem message_union_margin :
 
 /-- The relaxed large deviation still leaves a visible strict margin below
 the target security rate. -/
-theorem large_coefficient_tight_identity (K : ℝ) :
-    C * tightAlpha * K + C * (kappa * K / 100) + kappa * K / 1000 =
-      (2423 / 2450) * kappa * K := by
+theorem large_coefficient_tight_le (K : ℝ) (hK : 0 ≤ kappa * K) :
+    C * tightAlpha * K + C * (kappa * K / 98) + kappa * K / 1000 ≤
+      (99 / 100) * kappa * K := by
   unfold C tightAlpha LongChain91BudgetArithmetic.C
-  ring
+  nlinarith
 
-theorem authRate_le_C_tightAlpha : kappa / 2 ≤ C * tightAlpha := by
-  unfold C tightAlpha LongChain91BudgetArithmetic.C
+/-- The pre-signature rate `3 * kappa / 4` sits far below the large drift. -/
+theorem preRate_le_C_tightAlpha :
+    LongChain91BudgetArithmetic.preRate ≤ C * tightAlpha := by
+  unfold LongChain91BudgetArithmetic.preRate C tightAlpha
+    LongChain91BudgetArithmetic.C
   have hk := LongChain91BudgetArithmetic.kappa_pos.le
   nlinarith
 
+/-- The post-sign rate, including the room for a failed signature, still fits
+under the large drift: the slack is `(C - 1) * kappa / 2 = kappa / 20000`. -/
 theorem postRate_le_C_tightAlpha :
     LongChain91BudgetArithmetic.postRate ≤ C * tightAlpha := by
-  change kappa / 2 + (99 / 98) * ((471 / 1000) * kappa) ≤
-    (99 / 98) * ((968 / 1000) * kappa)
+  unfold LongChain91BudgetArithmetic.postRate
+    LongChain91BudgetArithmetic.postExtra C tightAlpha
+    LongChain91BudgetArithmetic.C
   have hk := LongChain91BudgetArithmetic.kappa_pos.le
-  change 0 ≤ kappa at hk
+  have h : kappa / 2 ^ 100 ≤ kappa / 20000 :=
+    div_le_div_of_nonneg_left hk (by norm_num) (by norm_num)
   nlinarith
 
 /-- Four `2^-244` collision/concentration tails, the common occupancy tail,
 and all row-completion failures still fit inside the existing `1/1000`
 exception reserve throughout the large branch. -/
 theorem large_exception_margin (B : ℝ) (hB : N / 64 ≤ B)
-    (hcap : B ≤ (2 : ℝ)^127) :
+    (hcap : B ≤ (2 : ℝ)^127) (n : ℕ) (hn : 384 ≤ n) :
     4 * ((2 : ℝ)^244)⁻¹ + ((2 : ℝ)^334)⁻¹ +
-        (1 + B) * ((2 : ℝ)^760)⁻¹ ≤
+        (1 + B) * ((2 : ℝ)^n)⁻¹ ≤
       kappa * B / 1000 := by
   have hinv (n k : ℕ) (h : k ≤ n) :
       ((2 : ℝ)^n)⁻¹ ≤ ((2 : ℝ)^k)⁻¹ := by
@@ -471,7 +478,7 @@ theorem large_exception_margin (B : ℝ) (hB : N / 64 ≤ B)
     exact pow_le_pow_right₀ (by norm_num) h
   have hcollision := hinv 244 200 (by decide)
   have hocc := hinv 334 200 (by decide)
-  have htab := hinv 760 384 (by decide)
+  have htab := hinv n 384 hn
   have hp : 0 ≤ 1 + B := by
     have hN : 0 < N := by unfold N; positivity
     have : 0 < B := lt_of_lt_of_le (div_pos hN (by norm_num)) hB
@@ -485,7 +492,7 @@ theorem large_exception_margin (B : ℝ) (hB : N / 64 ≤ B)
     field_simp
   rw [he, mul_comm _ (1 + B)] at hterm
   have hterm' :
-      (1 + B) * ((2 : ℝ)^760)⁻¹ ≤ ((2 : ℝ)^200)⁻¹ :=
+      (1 + B) * ((2 : ℝ)^n)⁻¹ ≤ ((2 : ℝ)^200)⁻¹ :=
     hterm.trans (hinv 256 200 (by decide))
   have hsmall : 6 * ((2 : ℝ)^200)⁻¹ ≤
       kappa * (N / 64) / 1000 := by

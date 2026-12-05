@@ -437,9 +437,9 @@ theorem spr_avg_le (T : Finset Rec) (c : Cache) (q : Query)
     ∑ u, (Fintype.card (BitVec hashBits) : ℝ≥0∞)⁻¹ *
         ∑ xi ∈ T, w * ind (Spr (c.cacheQuery q u) xi) ≤
       ∑ xi ∈ T, w * ind (Spr c xi) +
-        (ε * blockCost q.1) * sumW T := by
+        sprCharge q * sumW T := by
   rw [avg_sum_comm]
-  exact sum_w_mul_le_add_charge (ε * blockCost q.1) T _ _
+  exact sum_w_mul_le_add_charge (sprCharge q) T _ _
     (fun xi _ => spr_charge c xi q hq)
 
 /-! The only missing input to the charge algebra is closure of the concrete
@@ -483,6 +483,22 @@ theorem hits_charge_B'_of (hbase : SignedHitsCharge)
       Finset.sum_le_sum_of_subset hT
     _ ≤ ε * sumW (fiberB Ac dt) := hbase Ac hAc dt q
 
+/-- A signed cut evaluates the root hash, so a root-tagged query never hits a
+hidden point of the signed record. -/
+theorem fHid_some_eq_none_of_root {Ac : Finset Name} (hAc : IsCut Ac)
+    (ξ : Rec) {q : Query} (hroot : tagNat q = Name.rh.idx) :
+    fHid (some Ac) ξ q = none := by
+  cases hf : fHid (some Ac) ξ q with
+  | none => rfl
+  | some v =>
+      exfalso
+      have hs : (fHid (some Ac) ξ q).isSome := by rw [hf]; rfl
+      obtain ⟨h', p, hp, hnev, rfl⟩ := (fHid_isSome_some_iff Ac ξ q).1 hs
+      have he : h' = Name.rh :=
+        Name.idx_injective ((tagNat_pointOf hp ξ).symm.trans hroot)
+      subst he
+      exact hnev (evaluated_rh_of_isCut hAc)
+
 theorem authPotential_charge_of (hbase : SignedHitsCharge)
     {Ac : Finset Name} (hAc : IsCut Ac) (dt : Data)
     {T : Finset Rec} (hT : T ⊆ fiberB Ac dt)
@@ -492,29 +508,55 @@ theorem authPotential_charge_of (hbase : SignedHitsCharge)
       authPotential T (some Ac) c +
         authRate * sumW (fiberB Ac dt) * queryCost (.inr q) := by
   simp only [authPotential_eq, mul_add, Finset.sum_add_distrib]
-  have hh := (hits_avg_le T (fHid (some Ac)) c q).trans
-    (add_le_add_right (hits_charge_B'_of hbase hAc dt hT q) _)
   have hs := (spr_avg_le T c q hq).trans
     (add_le_add_right
-      (mul_le_mul_right (sumW_mono hT) (ε * blockCost q.1)) _)
-  have hc := mul_le_mul_right (authentication_charge_budget q)
-    (sumW (fiberB Ac dt))
-  calc
-    _ ≤ ((∑ xi ∈ T,
-          w * ind (Cache.Hits c (fHid (some Ac) xi))) +
-          ε * sumW (fiberB Ac dt)) +
-        ((∑ xi ∈ T, w * ind (Spr c xi)) +
-          (ε * blockCost q.1) * sumW (fiberB Ac dt)) :=
-      add_le_add hh hs
-    _ = ((∑ xi ∈ T,
-          w * ind (Cache.Hits c (fHid (some Ac) xi))) +
+      (mul_le_mul_right (sumW_mono hT) (sprCharge q)) _)
+  by_cases hroot : tagNat q = Name.rh.idx
+  · have hz : ∑ xi ∈ T, w * ind ((fHid (some Ac) xi q).isSome) = 0 :=
+      Finset.sum_eq_zero fun xi _ => by
+        rw [fHid_some_eq_none_of_root hAc xi hroot]
+        simp [ind]
+    have hh : ∑ u, (Fintype.card (BitVec hashBits) : ℝ≥0∞)⁻¹ *
+        ∑ xi ∈ T, w * ind (Cache.Hits (c.cacheQuery q u) (fHid (some Ac) xi)) ≤
+        ∑ xi ∈ T, w * ind (Cache.Hits c (fHid (some Ac) xi)) := by
+      have h0 := hits_avg_le T (fHid (some Ac)) c q
+      rwa [hz, add_zero] at h0
+    have hc := mul_le_mul_right (signed_root_charge_budget hroot)
+      (sumW (fiberB Ac dt))
+    calc
+      _ ≤ (∑ xi ∈ T, w * ind (Cache.Hits c (fHid (some Ac) xi))) +
+          ((∑ xi ∈ T, w * ind (Spr c xi)) +
+            sprCharge q * sumW (fiberB Ac dt)) :=
+        add_le_add hh hs
+      _ = ((∑ xi ∈ T, w * ind (Cache.Hits c (fHid (some Ac) xi))) +
           ∑ xi ∈ T, w * ind (Spr c xi)) +
-        (ε + ε * blockCost q.1) * sumW (fiberB Ac dt) := by
-      ring
-    _ ≤ _ := by
-      apply add_le_add_right
-      simpa only [authRate, queryCost, mul_assoc, mul_comm, mul_left_comm]
-        using hc
+          sprCharge q * sumW (fiberB Ac dt) := by
+        ring
+      _ ≤ _ := by
+        apply add_le_add_right
+        simpa only [authRate, queryCost, mul_assoc, mul_comm, mul_left_comm]
+          using hc
+  · rw [sprCharge_of_ne hroot] at hs
+    have hh := (hits_avg_le T (fHid (some Ac)) c q).trans
+      (add_le_add_right (hits_charge_B'_of hbase hAc dt hT q) _)
+    have hc := mul_le_mul_right (authentication_charge_budget q)
+      (sumW (fiberB Ac dt))
+    calc
+      _ ≤ ((∑ xi ∈ T,
+            w * ind (Cache.Hits c (fHid (some Ac) xi))) +
+            ε * sumW (fiberB Ac dt)) +
+          ((∑ xi ∈ T, w * ind (Spr c xi)) +
+            (ε * blockCost q.1) * sumW (fiberB Ac dt)) :=
+        add_le_add hh hs
+      _ = ((∑ xi ∈ T,
+            w * ind (Cache.Hits c (fHid (some Ac) xi))) +
+            ∑ xi ∈ T, w * ind (Spr c xi)) +
+          (ε + ε * blockCost q.1) * sumW (fiberB Ac dt) := by
+        ring
+      _ ≤ _ := by
+        apply add_le_add_right
+        simpa only [authRate, queryCost, mul_assoc, mul_comm, mul_left_comm]
+          using hc
 
 /-! ## Coordinate resampling -/
 

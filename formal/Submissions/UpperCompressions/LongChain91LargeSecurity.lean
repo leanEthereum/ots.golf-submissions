@@ -9,7 +9,7 @@ import Submissions.UpperCompressions.ProofBundle13
 The good replay hazard, authentication work, and post-sign continuation share
 the same public query clock.  The terminal large-row theorem supplies the four
 `2^-244` concentration tails and the all-row `2^-334` occupancy tail; completed
-row failures contribute `(1+B) * 2^-760` once after averaging.
+row failures contribute `(1+B) * 2^-759` once after averaging.
 -/
 
 noncomputable section
@@ -40,18 +40,20 @@ variable (A : scheme.toAlgorithm.Adversary)
 
 /-- ENNReal realization of the same shared-clock allocation.  `r` is the
 already-kernel-scaled replay clock. -/
-theorem large_shared_ennreal (B : ℕ) (q a t r e : ℝ≥0∞)
+theorem large_shared_ennreal (B : ℕ) (ρ : ℝ)
+    (hρ : ρ ≤ LongChain91BudgetArithmetic.preRate)
+    (q a t r e : ℝ≥0∞)
     (hclock : q + a + t ≤ B)
     (hr : r ≤ ENNReal.ofReal (C * tightAlpha) * q +
-      ENNReal.ofReal (C * (kappa * (B : ℝ) / 100)))
+      ENNReal.ofReal (C * (kappa * (B : ℝ) / 98)))
     (he : e ≤ ENNReal.ofReal (kappa * (B : ℝ) / 1000)) :
-    ENNReal.ofReal (kappa / 2) * a + r +
+    ENNReal.ofReal ρ * a + r +
         ENNReal.ofReal postRate * t + e ≤
-      ENNReal.ofReal ((2423 / 2450) * kappa * (B : ℝ)) := by
+      ENNReal.ofReal ((99 / 100) * kappa * (B : ℝ)) := by
   have hrate : 0 ≤ C * tightAlpha :=
     mul_nonneg LongChain91BudgetArithmetic.C_nonneg
       LongChain91CollisionArithmetic.tightAlpha_nonneg
-  have hshift : 0 ≤ C * (kappa * (B : ℝ) / 100) := by
+  have hshift : 0 ≤ C * (kappa * (B : ℝ) / 98) := by
     exact mul_nonneg LongChain91BudgetArithmetic.C_nonneg
       (div_nonneg (mul_nonneg LongChain91BudgetArithmetic.kappa_pos.le
         (Nat.cast_nonneg B)) (by norm_num))
@@ -59,10 +61,10 @@ theorem large_shared_ennreal (B : ℕ) (q a t r e : ℝ≥0∞)
     exact div_nonneg
       (mul_nonneg LongChain91BudgetArithmetic.kappa_pos.le
         (Nat.cast_nonneg B)) (by norm_num)
-  have haRate : ENNReal.ofReal (kappa / 2) ≤
+  have haRate : ENNReal.ofReal ρ ≤
       ENNReal.ofReal (C * tightAlpha) :=
     ENNReal.ofReal_le_ofReal
-      LongChain91CollisionArithmetic.authRate_le_C_tightAlpha
+      (hρ.trans LongChain91CollisionArithmetic.preRate_le_C_tightAlpha)
   have htRate : ENNReal.ofReal postRate ≤
       ENNReal.ofReal (C * tightAlpha) :=
     ENNReal.ofReal_le_ofReal
@@ -70,27 +72,28 @@ theorem large_shared_ennreal (B : ℕ) (q a t r e : ℝ≥0∞)
   calc
     _ ≤ ENNReal.ofReal (C * tightAlpha) * a +
         (ENNReal.ofReal (C * tightAlpha) * q +
-          ENNReal.ofReal (C * (kappa * (B : ℝ) / 100))) +
+          ENNReal.ofReal (C * (kappa * (B : ℝ) / 98))) +
         ENNReal.ofReal (C * tightAlpha) * t +
           ENNReal.ofReal (kappa * (B : ℝ) / 1000) :=
       add_le_add (add_le_add (add_le_add
         (mul_le_mul' haRate le_rfl) hr) (mul_le_mul' htRate le_rfl)) he
     _ = ENNReal.ofReal (C * tightAlpha) * (q + a + t) +
-        ENNReal.ofReal (C * (kappa * (B : ℝ) / 100)) +
+        ENNReal.ofReal (C * (kappa * (B : ℝ) / 98)) +
           ENNReal.ofReal (kappa * (B : ℝ) / 1000) := by ring
     _ ≤ ENNReal.ofReal (C * tightAlpha) * B +
-        ENNReal.ofReal (C * (kappa * (B : ℝ) / 100)) +
+        ENNReal.ofReal (C * (kappa * (B : ℝ) / 98)) +
           ENNReal.ofReal (kappa * (B : ℝ) / 1000) :=
       add_le_add (add_le_add (mul_le_mul' le_rfl hclock) le_rfl) le_rfl
-    _ = _ := by
+    _ ≤ _ := by
       rw [← ENNReal.ofReal_natCast B, ← ENNReal.ofReal_mul hrate,
         ← ENNReal.ofReal_add
           (mul_nonneg hrate (Nat.cast_nonneg B)) hshift,
         ← ENNReal.ofReal_add
           (add_nonneg (mul_nonneg hrate (Nat.cast_nonneg B)) hshift) herr]
-      congr 1
-      exact LongChain91CollisionArithmetic.large_coefficient_tight_identity
-        (B : ℝ)
+      exact ENNReal.ofReal_le_ofReal
+        (LongChain91CollisionArithmetic.large_coefficient_tight_le (B : ℝ)
+          (mul_nonneg LongChain91BudgetArithmetic.kappa_pos.le
+            (Nat.cast_nonneg B)))
 
 /-! ## Actual public clocks -/
 
@@ -107,9 +110,9 @@ def preOther : ℝ≥0∞ :=
     expectedCharge (otherPaid (isIndexLength (msgBits + 86))) (A.choose pk) ∅
 
 theorem preAuth_eq :
-    preAuth A = ENNReal.ofReal (kappa / 2) * preOther A := by
-  unfold preAuth preOther
-  rw [LongChain91Continuation.authRate_ofReal, Finset.mul_sum]
+    preAuth A = ENNReal.ofReal (3 * kappa / 4) * preOther A := by
+  unfold preAuth preOther LongChain91.preRate
+  rw [LongChain91Continuation.threeEpsilon_ofReal, Finset.mul_sum]
   exact Finset.sum_congr rfl fun _ _ => by ring
 
 theorem choose_budget {B : ℕ}
@@ -121,21 +124,21 @@ theorem choose_budget {B : ℕ}
 
 theorem choose_count_other_post_le {B : ℕ}
     (hB : CostAtMost (scheme.toAlgorithm.experiment A) B) (pk : PublicKey) :
-    E (runRemaining (A.choose pk) ∅ (B - 1223)) (countClock A pk) +
+    E (runRemaining (A.choose pk) ∅ (B - 1390)) (countClock A pk) +
       expectedCharge (otherPaid (isIndexLength (msgBits + 86)))
         (A.choose pk) ∅ +
-      E (runRemaining (A.choose pk) ∅ (B - 1223))
+      E (runRemaining (A.choose pk) ∅ (B - 1390))
         (postRemaining A pk) ≤ B := by
   have hd := distinct_other_le_expected_paid (A.choose pk) ∅
     (fun _ _ => rfl)
-  rw [← runRemaining_project (A.choose pk) ∅ (B - 1223), E_map] at hd
+  rw [← runRemaining_project (A.choose pk) ∅ (B - 1390), E_map] at hd
   have hh := (add_le_add hd (le_refl
-    (E (runRemaining (A.choose pk) ∅ (B - 1223))
+    (E (runRemaining (A.choose pk) ∅ (B - 1390))
       (postRemaining A pk)))).trans
       (choose_spent_post_remaining_le A hB pk)
   exact hh.trans (by
     exact_mod_cast
-      ((Nat.sub_le (B - 1223) signBudget).trans (Nat.sub_le B 1223)))
+      ((Nat.sub_le (B - 1390) signBudget).trans (Nat.sub_le B 1390)))
 
 theorem global_count_other_post_le {B : ℕ}
     (hB : CostAtMost (scheme.toAlgorithm.experiment A) B) :
@@ -160,7 +163,7 @@ theorem large_bad_clock_le {B : ℕ}
       4 * LongChain91LargeTerminal.eps244 +
         (2 : ℝ≥0∞)⁻¹ ^ 334 := by
   have htail (pk : PublicKey) :
-      E (runRemaining (A.choose pk) ∅ (B - 1223))
+      E (runRemaining (A.choose pk) ∅ (B - 1390))
           (badGate A (largeGood A B) pk) ≤
         4 * LongChain91LargeTerminal.eps244 +
           (2 : ℝ≥0∞)⁻¹ ^ 334 := by
@@ -172,7 +175,7 @@ theorem large_bad_clock_le {B : ℕ}
           then 1 else 0) =
         Pr[fun p => ¬ LongChain91LargeTerminal.LargeGood B p.2 |
           run (A.choose pk) ∅] := expectedValue_ite_one _ _
-    rw [← he, ← runRemaining_project (A.choose pk) ∅ (B - 1223), E_map] at h
+    rw [← he, ← runRemaining_project (A.choose pk) ∅ (B - 1390), E_map] at h
     convert h using 1
     congr 1
     funext r
@@ -189,12 +192,12 @@ theorem large_bad_clock_le {B : ℕ}
 theorem large_hazard_clock_le (B : ℕ) :
     weightedClock A B (gatedHazard A (largeGood A B)) ≤
       ENNReal.ofReal (C * tightAlpha) * weightedClock A B (countClock A) +
-        ENNReal.ofReal (C * (kappa * (B : ℝ) / 100)) := by
+        ENNReal.ofReal (C * (kappa * (B : ℝ) / 98)) := by
   have hpoint (pk : PublicKey)
       (r : (Message × A.State) × Cache × ℕ) :
       gatedHazard A (largeGood A B) pk r ≤
         ENNReal.ofReal (C * tightAlpha) * countClock A pk r +
-          ENNReal.ofReal (C * (kappa * (B : ℝ) / 100)) := by
+          ENNReal.ofReal (C * (kappa * (B : ℝ) / 98)) := by
     by_cases hg : largeGood A B pk r
     · rw [gatedHazard, if_pos hg]
       have hh : LongChain91LargeHazard.hazard r.1.1 r.2.1 <
@@ -213,7 +216,7 @@ theorem large_hazard_clock_le (B : ℕ) :
       apply h.trans_eq
       have hrate : 0 ≤ C * tightAlpha :=
         mul_nonneg hc LongChain91CollisionArithmetic.tightAlpha_nonneg
-      have hshift : 0 ≤ C * (kappa * (B : ℝ) / 100) := by
+      have hshift : 0 ≤ C * (kappa * (B : ℝ) / 98) := by
         exact mul_nonneg LongChain91BudgetArithmetic.C_nonneg
           (div_nonneg
             (mul_nonneg LongChain91BudgetArithmetic.kappa_pos.le
@@ -224,7 +227,7 @@ theorem large_hazard_clock_le (B : ℕ) :
           LongChain91CollisionArithmetic.largeDeviation (B : ℝ)) =
           (C * tightAlpha) *
               (LongChain91LargeHazard.globalCount r.2.1 : ℝ) +
-            C * (kappa * (B : ℝ) / 100) by
+            C * (kappa * (B : ℝ) / 98) by
           unfold LongChain91CollisionArithmetic.largeDeviation
           ring,
         ENNReal.ofReal_add (mul_nonneg hrate (Nat.cast_nonneg _)) hshift,
@@ -235,18 +238,18 @@ theorem large_hazard_clock_le (B : ℕ) :
   calc
     _ ≤ weightedClock A B (fun pk r =>
         ENNReal.ofReal (C * tightAlpha) * countClock A pk r +
-          ENNReal.ofReal (C * (kappa * (B : ℝ) / 100))) :=
+          ENNReal.ofReal (C * (kappa * (B : ℝ) / 98))) :=
       Finset.sum_le_sum fun pk _ =>
         mul_le_mul' le_rfl (E_mono _ (hpoint pk))
     _ = ENNReal.ofReal (C * tightAlpha) * weightedClock A B (countClock A) +
         weightedClock A B (fun _ _ =>
-          ENNReal.ofReal (C * (kappa * (B : ℝ) / 100))) := by
+          ENNReal.ofReal (C * (kappa * (B : ℝ) / 98))) := by
       rw [weightedClock_add, weightedClock_const_mul]
     _ ≤ _ := by
       apply add_le_add le_rfl
       calc
         _ ≤ ∑ pk : PublicKey, sumW (fiberA pk) *
-            ENNReal.ofReal (C * (kappa * (B : ℝ) / 100)) :=
+            ENNReal.ofReal (C * (kappa * (B : ℝ) / 98)) :=
           Finset.sum_le_sum fun pk _ => mul_le_mul' le_rfl (E_const_le _ _)
         _ = _ := by rw [← Finset.sum_mul, sum_fiber_weights, one_mul]
 
@@ -261,20 +264,20 @@ theorem ofReal_inv_two_pow (n : ℕ) :
 
 theorem large_exception_margin_ennreal (B : ℕ)
     (hlarge : N / 64 ≤ (B : ℝ))
-    (hcap : (B : ℝ) ≤ (2 : ℝ)^127) :
+    (hcap : (B : ℝ) ≤ (2 : ℝ)^127) (n : ℕ) (hn : 384 ≤ n) :
     4 * LongChain91LargeTerminal.eps244 + (2 : ℝ≥0∞)⁻¹ ^ 334 +
-        (1 + (B : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 760 ≤
+        (1 + (B : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ n ≤
       ENNReal.ofReal (kappa * (B : ℝ) / 1000) := by
   have h := ENNReal.ofReal_le_ofReal
     (LongChain91CollisionArithmetic.large_exception_margin
-      (B : ℝ) hlarge hcap)
+      (B : ℝ) hlarge hcap n hn)
   have hlhs :
       ENNReal.ofReal
         (4 * ((2 : ℝ)^244)⁻¹ + ((2 : ℝ)^334)⁻¹ +
-          (1 + (B : ℝ)) * ((2 : ℝ)^760)⁻¹) =
+          (1 + (B : ℝ)) * ((2 : ℝ)^n)⁻¹) =
         4 * LongChain91LargeTerminal.eps244 +
           (2 : ℝ≥0∞)⁻¹ ^ 334 +
-          (1 + (B : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 760 := by
+          (1 + (B : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ n := by
     rw [ENNReal.ofReal_add (by positivity) (by positivity),
       ENNReal.ofReal_add (by positivity) (by positivity),
       ENNReal.ofReal_mul (by norm_num),
@@ -295,25 +298,25 @@ theorem actual_large_security {B : ℕ}
     (hBN : (2 : ℝ)^86 / 64 ≤ (B : ℝ))
     (hcap : (B : ℝ) ≤ (2 : ℝ)^127) :
     E (run (scheme.toAlgorithm.experiment A) ∅) successValue ≤
-      ENNReal.ofReal ((2423 / 2450) * kappa * (B : ℝ)) := by
+      ENNReal.ofReal ((99 / 100) * kappa * (B : ℝ)) := by
   have hlarge : N / 64 ≤ (B : ℝ) := by
     simpa only [N, LongChain91CollisionArithmetic.N] using hBN
   have hex := global_actual_payoff_expanded A hB (largeGood A B)
     (fun _ _ h => h.1)
   have hbad := large_bad_clock_le A hB hlarge
   have hh := large_hazard_clock_le A B
-  have he := large_exception_margin_ennreal B hlarge hcap
+  have he := large_exception_margin_ennreal B hlarge hcap 759 (by norm_num)
   have herr : weightedClock A B (badGate A (largeGood A B)) +
-      (1 + (B : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 760 ≤
+      (1 + (B : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 759 ≤
         ENNReal.ofReal (kappa * (B : ℝ) / 1000) :=
     (add_le_add hbad le_rfl).trans he
   rw [preAuth_eq A] at hex
-  have hn := large_shared_ennreal B
+  have hn := large_shared_ennreal B (3 * kappa / 4) le_rfl
     (weightedClock A B (countClock A)) (preOther A)
     (weightedClock A B (postRemaining A))
     (weightedClock A B (gatedHazard A (largeGood A B)))
     (weightedClock A B (badGate A (largeGood A B)) +
-      (1 + (B : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 760)
+      (1 + (B : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 759)
     (global_count_other_post_le A hB) hh herr
   exact hex.trans (by simpa only [add_assoc] using hn)
 

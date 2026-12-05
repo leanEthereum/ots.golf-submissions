@@ -254,7 +254,7 @@ theorem rowGood_kernel {D : Type} [Fintype D] [Nonempty D]
     WeightedReplacement.kernel Chain18Compact.L
       (fraction (WeightedReplacement.weakRank rank i ∘ table))
       (fraction (WeightedReplacement.strictRank rank i ∘ table)) ≤
-        (99 / 98 : ℝ) * (referenceWeight i / classProbability i) := by
+        (10001 / 10000 : ℝ) * (referenceWeight i / classProbability i) := by
   apply LongChain91Security.empirical_kernel_le i _ _ _ _ (hg i).1 (hg i).2
   all_goals
     unfold fraction uniformMean
@@ -375,8 +375,23 @@ theorem fullRowBad160_iff (P : Tier → BitVec hashBits → Prop)
   rfl
 
 theorem empiricalDelta_eq :
-    LongChain91Security.empiricalDelta = 1 / (100 * (2 : ℝ)^20) := by
+    LongChain91Security.empiricalDelta = 1 / (20000 * (2 : ℝ)^20) := by
   norm_num [LongChain91Security.empiricalDelta, Chain18Compact.L]
+
+/-- Row-concentration exponent at the `1/(20000 * 2^20)` prefix deficit: the
+Hoeffding exponent over `2^86` nonces is far above `1024`. -/
+theorem row_exponent_20000 :
+    Real.exp (-((Fintype.card (BitVec 86) : ℝ) *
+        (1 / (20000 * (2 : ℝ)^20))^2 / 4)) ≤ (2 : ℝ)⁻¹^1024 := by
+  have hnum : (1024 : ℝ) ≤ (Fintype.card (BitVec 86) : ℝ) *
+      (1 / (20000 * (2 : ℝ)^20))^2 / 4 := by
+    norm_num
+  have hexp : 2 ≤ Real.exp 1 := by linarith [Real.add_one_le_exp (1 : ℝ)]
+  calc
+    _ ≤ Real.exp (-(1024 : ℝ)) := Real.exp_le_exp.mpr (neg_le_neg hnum)
+    _ = (Real.exp 1)⁻¹^1024 := by
+      rw [Real.exp_neg, inv_pow, ← Real.exp_nat_mul]; norm_num
+    _ ≤ _ := pow_le_pow_left₀ (by positivity) (inv_anti₀ (by norm_num) hexp) 1024
 
 theorem full_table_bad_probability160_explicit
     (P : Tier → BitVec hashBits → Prop) :
@@ -401,7 +416,7 @@ theorem full_table_bad_probability160_explicit
     apply hx.trans
     rw [empiricalDelta_eq]
     exact he ▸ ENNReal.ofReal_le_ofReal
-      WeightedReplacement.concrete_row_exponent
+      row_exponent_20000
   have hu := WeightedReplacement.E_finite_union
     ($ᵗ (BitVec (msgBits + 86) → BitVec hashBits))
     (rowDeficitBad160 P)

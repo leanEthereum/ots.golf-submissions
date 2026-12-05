@@ -43,7 +43,7 @@ theorem direct_excess_bound (m : Message) (c : Cache)
     (hc : LongChain91Empirical.Good c) :
     outE (WeightedSampling.loop 86 decode tier m Chain18Compact.L) c
         excessPayoff ≤
-      ENNReal.ofReal (C * ((471 / 1000 : ℝ) * kappa)) +
+      ENNReal.ofReal (C * ((478 / 1000 : ℝ) * kappa)) +
         ENNReal.ofReal (LongChain91CachedRow.tableFailure m c) := by
   exact (LongChain91CachedRow.actual_excess_bound m c hc).trans
     ENNReal.ofReal_add_le
@@ -56,14 +56,31 @@ theorem authRate_ofReal :
     ENNReal.ofReal_inv_of_pos (by positivity : (0 : ℝ) < (2 : ℝ)^127)]
   norm_num
 
+/-- Three epsilons, the pre-signature charge rate, as a real. -/
+theorem threeEpsilon_ofReal :
+    LongChain91.ε + LongChain91.ε + LongChain91.ε =
+      ENNReal.ofReal (3 * kappa / 4) := by
+  have h : (3 : ℝ) * kappa / 4 = 3 * ((2 : ℝ)^129)⁻¹ := by
+    unfold kappa LongChain91BudgetArithmetic.kappa Chain18Compact.kappa
+    norm_num
+  unfold LongChain91.ε
+  rw [h, ENNReal.ofReal_mul (by norm_num),
+    ENNReal.ofReal_inv_of_pos (by positivity : (0 : ℝ) < (2 : ℝ)^129),
+    ENNReal.ofReal_pow (by norm_num)]
+  norm_num only [ENNReal.ofReal_ofNat]
+  ring
+
 theorem concrete_postRate :
-    LongChain91.authRate +
-        ENNReal.ofReal (C * ((471 / 1000 : ℝ) * kappa)) =
+    LongChain91.authRate + ENNReal.ofReal LongChain91BudgetArithmetic.postExtra +
+        ENNReal.ofReal (C * ((478 / 1000 : ℝ) * kappa)) =
       ENNReal.ofReal postRate := by
-  rw [authRate_ofReal, ← ENNReal.ofReal_add]
+  rw [authRate_ofReal, ← ENNReal.ofReal_add, ← ENNReal.ofReal_add]
   · rfl
-  · exact div_nonneg LongChain91BudgetArithmetic.kappa_pos.le (by norm_num)
+  · exact add_nonneg (div_nonneg LongChain91BudgetArithmetic.kappa_pos.le
+      (by norm_num)) LongChain91BudgetArithmetic.postExtra_nonneg
   · exact mul_nonneg LongChain91BudgetArithmetic.C_nonneg
       (mul_nonneg (by norm_num) LongChain91BudgetArithmetic.kappa_pos.le)
+  · exact div_nonneg LongChain91BudgetArithmetic.kappa_pos.le (by norm_num)
+  · exact LongChain91BudgetArithmetic.postExtra_nonneg
 
 end OptimalOTS.WeightedConstruction.LongChain91Continuation
