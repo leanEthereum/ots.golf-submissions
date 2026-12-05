@@ -1,148 +1,84 @@
-# Candidate 85: a seven-top graph under a two-compression root
+# Candidate 84: a three-top graph under a one-compression root
 
-This candidate proves a worst-case verification bound of **85 compressions**,
-including rejecting inputs: 1 index query + 82 in-graph compressions + a
-2-compression root. It is the checked 86 construction (PR #68) with a different
-graph. The 160-tier signing schedule, 86-bit nonce, 129-bit values, class count
-and the whole security argument are unchanged.
-
-## Idea: count cuts as reachable compositions
-
-A graph of this family is 42 "long chains". A long chain is either a plain
-hash chain, or a spine of ternary nodes ending in a private hash chain: each
-spine node has its exclusive kid (the next spine node, or the private chain)
-and up to two shared inputs, which are heads of other long chains. The proof
-already sees the graph this way (`privatePathLen`, `privatePathAt`).
-
-A cut is then a vector `a` with one entry per long chain, `a_i` being the
-compressions spent on it (expanded spine nodes plus walked chain steps), and
-the in-graph cost is the sum. A vector is a cut exactly when every long chain
-with `a_i > 0` is reachable: the tops are always present, and an expanded spine
-node makes its shared targets present. Hence
-
-    cuts of in-graph cost r = C(r + 41, 41) * P[a uniform composition of r into 42 parts is reachable].
-
-A Monte Carlo estimate of this probability agrees with the exact counter on
-the 86 graph and on the new one. Two consequences drive the design:
-
-- A spine helps a target only through its shallowest reference to it. A
-  second, deeper reference from the same spine adds nothing.
-- An entry is at least `d` with probability about `(2/3)^d` at `r = 82`, so a
-  reference at depth `d` of a present spine fires with that probability. The
-  targets just below the tops have the fewest possible referrers and decide
-  most of the loss.
-
-The 86 graph keeps 88.60% of `C(123, 41)`. Most of its loss comes from seven
-long chains high in the order: each is positive but unreachable in 2 to 4% of
-compositions, against 0.2 to 0.5% for the others.
+This candidate proves a worst-case verification bound of **84 compressions**, including rejecting inputs.
+The verifier spends 1 index compression, 82 in-graph compressions and 1 root compression.
+It keeps the 85 construction (PR #70) and changes three things: the graph, the class count of the signing schedule, and the authentication charge of root queries.
 
 ## Construction
 
-Order the 42 long chains and let references point only downwards. Fill the
-targets from the top of the order down. Each target takes the strongest free
-reference slots above it, at most one per spine, until its estimated
-unreachability drops below a threshold (0.003 here). Then delete the three
-nodes whose removal costs least, which gives exactly 213 nodes, so most
-constants of the 86 proof stay as they are.
+The root reads three tops, so its input is `16 + 3*129 = 403` bits and costs one compression.
+The graph has 42 chains of length 24 and 381 hash nodes in the same long-chain family as the 85 graph: 41 spines over private chains and one plain chain, with spine lengths from 1 to 15.
+The three tops are spine heads, 359 nodes have two shared inputs and 22 have one.
+Key generation costs `42*24 + 381 + 1 = 1390`.
 
-The result has 41 spines and one plain chain. Spine lengths are 6 (28 spines),
-5 (5), 4, 3, 2 and 1 (2 each). Seven spines of 6 nodes are the tops. 207 nodes
-have two shared inputs and 6 have one. Every non-top long chain is referenced
-by 6 to 19 nodes.
+The exact number of cuts at in-graph cost 82 is `670349112370520515301854212243411`.
+That is 87.76% of `C(123, 41)` and 99.16% of the `676013856769711926075368867014708` classes the 85 schedule used.
+Three tops lose every composition whose three top entries are all zero, which is 3.5% of `C(123, 41)` by itself.
+The best three-top graphs I found stay near 99.2% of the old class count, so the schedule has to shrink.
 
-Exact count at in-graph cost 82:
+### Graph search
 
-`705154647346183708283501533499397`
+The count is `C(123, 41)` times the probability that a uniform composition of 82 into 42 parts is reachable from the tops.
+A bit-packed Monte Carlo estimate of that probability over a fixed sample of 600k compositions drives simulated annealing on the reference slots, starting from the greedy design of the 85 notes.
+The exact count of every candidate comes from a Python replica of the proof's merged-state recurrence, which reproduces the 85 graph's count.
 
-The schedule needs `676013856769711926075368867014708`. The candidate has
-**4.311%** more, which is 92.32% of `C(123, 41)`. Every cut discloses at most
-42 words, by the same structural proof.
+The kernel certificate is the hard constraint, not the count.
+An annealed graph with 99.01% of the old count needed 805,424 memo entries in `memo_count` and took 51 minutes to elaborate, far beyond the 20-minute verifier budget.
+The final search therefore rejects any move whose number of distinct merged recurrence states, summed over the levels, exceeds 60,000.
+The chosen graph needs 20,082 memo entries, against 2,260 for the 85 graph.
+`LongChain91Geometry.lean` elaborates in 74 seconds at 7.1 GB, with the graph lookups written as balanced `if` trees instead of vector literals.
 
-The root reads seven tops: `16 + 7*129 = 919` bits, two compressions. Key
-generation costs `42*24 + 213 + 2 = 1223`. Total `1 + 82 + 2 = 85`.
+## Signing schedule
 
-Greedy designs of the same kind, exact counts relative to the schedule's need
-at in-graph cost 82:
+The 160-tier schedule is scaled by `9897/10000` to `669050914044983893236792567684378` classes, below the graph's count.
+Every tier keeps its mass: class counts are rounded down, alias multiplicities are rounded up, and the kernel witnesses are recomputed with the file's own fixed-point interval check.
+The certified moments move accordingly: `H/κ < 977/1000` (was `967/1000`), the post-sign excess `< 477/1000` (was `47/100`), `cRatio < 161/500`, `diagonalRatio < 163/500` and `gRatio < 213/500`.
 
-| Tops | Nodes | Count / need |
-|---|---|---|
-| 7 | 185 | 1.0297 |
-| 7 | 216 | 1.0411 |
-| 7 | 272 | 1.0641 |
-| 5 | 272 | 1.0391 |
-| 4 | 272 | 1.0149 |
-| 3 | 320 | 0.9814 |
+## Authentication of a one-block root
 
-## Proof changes
+The root binds the 128-bit public key, so a fresh root query matches it with probability `2ε`, where `ε = 2^-129` and `κ = 2^-127`.
+A query can also hit a hidden key-generation point with probability `ε`.
+With a one-block root, `ε + 2ε` no longer fits the old charge of `κ/2 = 2ε` per compression.
 
-Only data and constants tied to the root change. Every proof script is kept
-except one line.
+- Before signing, and after a failed signature, every paid compression is charged `preRate = 3ε = 3κ/4`.
+- After a successful signature, the signed cut evaluates the root (`evaluated_rh`), so the root point is exposed and a root-tag query has no hidden hit (`fHid_some_eq_none_of_root`).
+  Root-tag queries pay `2ε` and the other queries pay `ε + ε*blocks`, so the post-sign charge stays `κ/2`.
+- The failed-signature branch costs an extra `κ/4` per post-sign compression, weighted by the signer's failure mass.
+  For a fixed completed row that mass is the non-accepted fraction to the power `L`, and `rowGood` bounds the fraction by `survival(acceptedAliases) + empiricalDelta`, so the mass is at most `2^-129` plus the row-failure term.
+  The resulting `2^-258` per compression sits inside an explicit `κ/2^100` allowance in `postRate`.
 
-- `LongChain91Geometry.lean`: the tables (`kid`, `top`, `privateOwner`,
-  `kidIsTop`, `topSet`, `kidsH`, `kidsC`, the mask and list lookup trees,
-  the private paths), `topMask`, the path population bound, the generating
-  number and the exact count. Root arity 11 becomes 7, root cost 3 becomes 2,
-  reconstruction cost 85 becomes 84. A script regenerates the file from the 86
-  file and the graph, and checks every `decide +kernel` side condition first.
-- `LongChain91CutBridge.lean`: root charge 2, reconstruction cost 84, key
-  generation 1223.
-- `LongChain91Auth.lean`: the root's exclusive kid is `top 6`; root input
-  919 bits. In `sprRate_le_query_cost` the root case is now an equality,
-  `ε + ε ≤ ε * 2`, since the root still binds 128 bits and costs two blocks.
-- Key generation cost 1224 becomes 1223 in the six files that carry the
-  experiment budget. Claim 86 becomes 85 in `LongChain91Scheme.lean` and
-  `Solution.lean`.
-- The 14 `ProofBundle` files and the schedule files are untouched.
+## Security arithmetic
 
-The counting certificate is much smaller. The memoised recurrence has 2260
-states against 72680 for the 86 graph, because the layered references leave
-few distinct needed-sets. `LongChain91Geometry.lean` builds in 61 seconds
-against 165 for the 86 file on the same machine.
+The scaled schedule raises the forger's mean class-hit rate by about 1%, which the 85 constants could not absorb.
+The common empirical-kernel envelope `C` drops from `99/98` to `10001/10000` by tightening `empiricalDelta` from `1/(100L)` to `1/(20000L)`.
+The row concentration still gives the `2^-760` table exception, now `2^-759` after the failed-signature term.
+Other retuned constants: post-sign excess `478/1000`, `tightAlpha = 978/1000`, large-budget deviation `κB/98`, and the capped self-collision constant 334 (was 332).
+The small-budget coefficient becomes `199/200` (actual value about 0.9944) and the large-budget coefficient `99/100` (about 0.9893).
+The pre-sign clock at `3κ/4` stays well below both rates.
 
 ## Validation
 
-The required exports are `scheme`, `admissible`, `secure` and
-`cost : scheme.VerifyCostAtMost 85`.
+The required exports are `scheme`, `admissible`, `secure` and `cost : scheme.VerifyCostAtMost 84`.
 
-- The official pipeline, run locally from the repository root against contract
-  `8b140a99afa5b3e0bc785ab202c7b0a9c1f7fe7c` with Lean 4.33.1, reports
-  `verified` at claim 85: policy checks, exact statement comparison, the
-  permitted-axiom check and a fresh kernel replay all pass ("Lean default
-  kernel accepts the solution"). The run took 336.5 seconds with a peak
-  resident size of 8.2 GB. The 86 record took 1036.7 seconds on the same
-  machine, although other jobs were running during that measurement.
-- The local run was on macOS, where the verifier is not sandboxed. It is
-  development evidence and not a hosted verdict.
-- The cut counter used for the search reproduces the 86 graph's exact count
-  `676752439849646922507063152752853` and its 72680 recurrence states. Two
-  independent implementations, one with the proof's radix `2^111` recurrence
-  and one tracking disclosed words, agree on the new count, and no cut
-  discloses more than 42 words.
+- The official pipeline `python3 .contract/verifier/verify.py upper-compressions --source .`, against contract `8b140a99afa5b3e0bc785ab202c7b0a9c1f7fe7c` with Lean 4.33.1, reports `verified` at claim 84: policy checks, exact statement comparison, the permitted-axiom check and a fresh kernel replay pass ("Lean default kernel accepts the solution").
+  The run took 425.2 seconds on a 20-core Linux machine.
+- That Linux host has no systemd user manager and refuses Landlock, so the run used the verifier's non-Linux development path with comparator's fake-landrun shim.
+  It is development evidence and not a hosted verdict.
+- The exact cut count comes from the kernel-checked `memo_count` certificate in `LongChain91Geometry.lean`; an independent Python replica of the recurrence gives the same number and reproduces the 85 graph's count and its 2,260 memo entries.
 
-Reproduce:
+## Why 83 is out of reach for this family
 
-```sh
-python3 .contract/verifier/verify.py upper-compressions --source .
-```
-
-## What is left
-
-- **84 needs a one-compression root**, so at most three tops (`16 + 3*129 =
-  403` bits). The greedy three-top design reaches 98.1% of the needed count
-  and a short hill-climb on the exact count reaches 98.6%. Four tops reach
-  101.5% but need two root blocks.
-- A one-block root also fails `sprRate_le_query_cost` as stated. The root
-  binds 128 bits, so its second-preimage rate is `2ε` while one block is
-  charged `ε`. A different charge for root queries would be needed.
-- In-graph cost 81 is out of reach for this family with any schedule:
-  `C(122, 41)` is 78% of `4 * 2^107`, the floor for best-of-`2^20` signing. So
-  84 is the floor for this approach.
+- A verifier needs one index compression and one compression that outputs the public key, so 83 needs an in-graph cost of 81.
+- The disclosure-pattern recurrence of the lower-bound proof shows that at most `C(r+41, 41)` patterns have exactly `r` non-root hashes and at most 42 disclosed 129-bit words.
+  At `r = 81` that is `C(122, 41)`, which is 78% of the `4 * 2^107` classes that best-of-`2^20` signing needs.
+- Mixing cut costs in one antichain does not help in small exhaustive searches: for up to 5 disclosed words, no long-chain design beat the single-cost bound.
+- A 43rd word needs words below 128 bits, and the per-query preimage charge `2 * 2^-w` then exceeds `κ`.
+- Four 128-bit tops fit a 512-bit root without a tag, but a disclosed top then stays hidden after signing and costs `3ε` per query, which pushes the post-sign rate above `κ` because the post-sign class-hit rate already averages about `0.97κ`.
 
 ## Credits
 
-- The 86 record by `nconsigny` (PR #68) supplies the whole proof used here:
-  the shared-DAG architecture with exclusive kids, the memoised counting
-  certificate, the cut bridge and the authentication argument.
-- The 88 record by `lucemans` (PR #58) introduced the shared-DAG blocks, and
-  the 91 record (PR #19) the compact schedule, the collision-aware replay and
-  the equal-cost cut argument.
+- The 85 record by MauroToscano (PR #70) supplies the long-chain family, the reachability view of the count and the whole proof that this candidate edits.
+- The 86 record by nconsigny (PR #68) built the shared-DAG proof with exclusive kids, the memoised counting certificate and the cut bridge.
+- The 88 record by lucemans (PR #58) introduced the shared-DAG blocks, and the 91 record (PR #19) the compact schedule and the equal-cost cut argument.
+- PR #71 by mickeyjoes reported an 84 construction first; its hosted run failed in the infrastructure preflight.
+  This candidate was built independently from the 85 record and does not use that PR's sources.

@@ -271,28 +271,28 @@ theorem authPotential_charge_none (pk : BitVec 128)
     (∑ u, (Fintype.card (BitVec hashBits) : ℝ≥0∞)⁻¹ *
       authPotential T none (c.cacheQuery q u)) ≤
       authPotential T none c +
-        authRate * sumW (fiberA pk) * queryCost (.inr q) := by
+        preRate * sumW (fiberA pk) * queryCost (.inr q) := by
   simp only [authPotential_eq, fHid_none, mul_add, Finset.sum_add_distrib]
   have hh := (hits_avg_le T kc c q).trans
     (add_le_add_right (hits_charge_A' pk hT q) _)
   have hs := (spr_avg_le T c q hq).trans
     (add_le_add_right
-      (mul_le_mul_right (sumW_mono hT) (ε * blockCost q.1)) _)
-  have hc := mul_le_mul_right (authentication_charge_budget q)
+      (mul_le_mul_right (sumW_mono hT) (sprCharge q)) _)
+  have hc := mul_le_mul_right (presign_charge_budget q)
     (sumW (fiberA pk))
   calc
     _ ≤ ((∑ xi ∈ T, w * ind (Cache.Hits c (kc xi))) +
           ε * sumW (fiberA pk)) +
         ((∑ xi ∈ T, w * ind (Spr c xi)) +
-          (ε * blockCost q.1) * sumW (fiberA pk)) :=
+          (sprCharge q) * sumW (fiberA pk)) :=
       add_le_add hh hs
     _ = ((∑ xi ∈ T, w * ind (Cache.Hits c (kc xi))) +
         (∑ xi ∈ T, w * ind (Spr c xi))) +
-        (ε + ε * blockCost q.1) * sumW (fiberA pk) := by
+        (ε + sprCharge q) * sumW (fiberA pk) := by
       ring
     _ ≤ _ := by
       apply add_le_add_right
-      simpa only [authRate, queryCost, mul_assoc, mul_comm, mul_left_comm]
+      simpa only [queryCost, mul_assoc, mul_comm, mul_left_comm]
         using hc
 
 theorem presign_auth_query_expected (pk : BitVec 128)
@@ -302,7 +302,7 @@ theorem presign_auth_query_expected (pk : BitVec 128)
     (t : Spec.Domain) (c : Cache) :
     E ((oracleImpl t).run c) (fun p => authPotential T none p.2) ≤
       authPotential T none c +
-        (authRate * sumW (fiberA pk)) * otherPaid isIndex t := by
+        (preRate * sumW (fiberA pk)) * otherPaid isIndex t := by
   cases t with
   | inl n =>
       rw [oracleImpl_run_inl, E_bind]
@@ -331,10 +331,10 @@ theorem presign_auth_expected {alpha : Type} (pk : BitVec 128)
     (oa : OracleComp Spec alpha) (c : Cache) :
     E (run oa c) (fun p => authPotential T none p.2) ≤
       authPotential T none c +
-        (authRate * sumW (fiberA pk)) *
+        (preRate * sumW (fiberA pk)) *
           expectedCharge (otherPaid isIndex) oa c :=
   WeightedExpectedCharge.master_expected (authPotential T none)
-    (otherPaid isIndex) (authRate * sumW (fiberA pk))
+    (otherPaid isIndex) (preRate * sumW (fiberA pk))
     (presign_auth_query_expected pk hT isIndex hindex) oa c
 
 theorem authPotential_empty (T : Finset Rec)
@@ -346,7 +346,7 @@ theorem stageA_auth_expected (A : scheme.toAlgorithm.Adversary)
     (hindex : ∀ q, isIndex (.inr q) → ∃ u : EncInput, q = encQuery u) :
     E (run (A.choose pk) ∅)
         (fun p => authPotential (fiberA pk) none p.2) ≤
-      (authRate * sumW (fiberA pk)) *
+      (preRate * sumW (fiberA pk)) *
         expectedCharge (otherPaid isIndex) (A.choose pk) ∅ := by
   simpa only [authPotential_empty, zero_add] using
     presign_auth_expected pk (Finset.Subset.refl _)
@@ -362,7 +362,7 @@ theorem no_sign_auth_expected {alpha : Type} (pk : BitVec 128)
     (∑ xi ∈ T, w * E (run oa d')
       (fun p => ind (Cache.Hits p.2 (kc xi)) + ind (Spr p.2 xi))) ≤
       (∑ xi ∈ T, w * ind (Spr d xi)) +
-        (authRate * sumW (fiberA pk)) *
+        (preRate * sumW (fiberA pk)) *
           expectedCharge (otherPaid isIndex) oa d' := by
   have hinit := authPotential_after_sign hd' T none hTd ∅
     (fun xi _ => fExp_none xi)
@@ -411,7 +411,7 @@ theorem failed_sign_success_expected (pk : BitVec 128)
     (∑ xi ∈ T, w * E (run (stB A (pkOf xi) m1 st none)
       (Cache.extend d' (kc xi))) successValue) ≤
       (∑ xi ∈ T, w * ind (Spr d xi)) +
-        (authRate * sumW (fiberA pk)) *
+        (preRate * sumW (fiberA pk)) *
           expectedCharge (otherPaid isIndex) (stB A pk m1 st none) d' := by
   have hpks := pkOf_of_subset_fiberA hT
   calc

@@ -98,7 +98,7 @@ theorem weight_ratio_le (i : Fin M) :
   exact (weight_ratio_lt i).le.trans (by norm_num [Chain18Compact.L])
 
 theorem referenceWeight_lt (i : Fin M) :
-    referenceWeight i < (17 / 40) * (Chain18Compact.L : ℝ) * Chain18Compact.kappa := by
+    referenceWeight i < (213 / 500) * (Chain18Compact.L : ℝ) * Chain18Compact.kappa := by
   exact Chain18Compact.actual_g_lt (LongChain91Schedule.tier i)
 
 /-- Compatibility envelope used by the accepted score concentration lemmas. -/
@@ -109,10 +109,10 @@ theorem referenceWeight_le (i : Fin M) :
 
 /-! A common multiplicative envelope for empirical prefix deficits.  The
 reference endpoints stay above `9999/10000`; this deliberately simple rational
-floor leaves enough room for the same `99/98` factor as the accepted proof. -/
+floor leaves enough room for a `10001/10000` factor on the kernel. -/
 
 def minSurvival : ℝ := 9999 / 10000
-def empiricalDelta : ℝ := 1 / (100 * (Chain18Compact.L : ℝ))
+def empiricalDelta : ℝ := 1 / (20000 * (Chain18Compact.L : ℝ))
 
 theorem accepted_fraction_lt :
     (Chain18Compact.acceptedAliases : ℝ) / (Chain18Compact.R : ℝ) < 1 / 10000 := by
@@ -154,7 +154,7 @@ theorem minSurvival_le_upperEndpoint (j : Tier) :
   linarith
 
 theorem commonEnvelope :
-    (1 + empiricalDelta / minSurvival) ^ (Chain18Compact.L - 1) ≤ 99 / 98 := by
+    (1 + empiricalDelta / minSurvival) ^ (Chain18Compact.L - 1) ≤ 10001 / 10000 := by
   let x : ℝ := empiricalDelta / minSurvival
   have hx : 0 ≤ x := by
     norm_num [x, empiricalDelta, minSurvival, Chain18Compact.L]
@@ -162,11 +162,11 @@ theorem commonEnvelope :
   have hd : 0 < 1 - ((Chain18Compact.L - 1 : ℕ) : ℝ) * x := by
     norm_num [x, empiricalDelta, minSurvival, Chain18Compact.L]
   have hb : 1 / (1 - ((Chain18Compact.L - 1 : ℕ) : ℝ) * x) ≤
-      (99 : ℝ) / 98 := by
+      (10001 : ℝ) / 10000 := by
     norm_num [x, empiricalDelta, minSurvival, Chain18Compact.L]
   exact ((le_div_iff₀ hd).2 h).trans hb
 
-/-- Pointwise bridge from a `1/(100L)` empirical prefix deficit to the true
+/-- Pointwise bridge from a `1/(20000L)` empirical prefix deficit to the true
 class kernel.  This is ready for `WeightedCompletion.replay_kernel_bound`. -/
 theorem empirical_kernel_le (i : Fin M) (Ah Bh : ℝ)
     (ha : 0 ≤ Ah) (hb : 0 ≤ Bh)
@@ -176,7 +176,7 @@ theorem empirical_kernel_le (i : Fin M) (Ah Bh : ℝ)
       (Chain18Compact.prefixMass (LongChain91Schedule.tier i) +
         Chain18Compact.tierMass (LongChain91Schedule.tier i)) + empiricalDelta) :
     WeightedReplacement.kernel Chain18Compact.L Ah Bh ≤
-      (99 / 98) * (referenceWeight i / classProbability i) := by
+      (10001 / 10000) * (referenceWeight i / classProbability i) := by
   let j := LongChain91Schedule.tier i
   have h := WeightedReplacement.kernel_additive_envelope Chain18Compact.L
     ha hb (show 0 < minSurvival by norm_num [minSurvival])
@@ -190,13 +190,13 @@ theorem empirical_kernel_le (i : Fin M) (Ah Bh : ℝ)
             (Chain18Compact.survival (Chain18Compact.prefixMass j))
             (Chain18Compact.survival
               (Chain18Compact.prefixMass j + Chain18Compact.tierMass j)) := h
-    _ ≤ (99 / 98) *
+    _ ≤ (10001 / 10000) *
           WeightedReplacement.kernel Chain18Compact.L
             (Chain18Compact.survival (Chain18Compact.prefixMass j))
             (Chain18Compact.survival
               (Chain18Compact.prefixMass j + Chain18Compact.tierMass j)) :=
       mul_le_mul_of_nonneg_right commonEnvelope (Chain18Compact.actualKernel_nonneg j)
-    _ = (99 / 98) * (referenceWeight i / classProbability i) := by
+    _ = (10001 / 10000) * (referenceWeight i / classProbability i) := by
       rw [weight_ratio]
       rfl
 
@@ -213,12 +213,12 @@ theorem securityWeights_mean_eq :
   ring
 
 theorem securityWeights_mean_lt :
-    securityWeights.mean < (967 / 1000) * Chain18Compact.kappa := by
+    securityWeights.mean < (977 / 1000) * Chain18Compact.kappa := by
   rw [securityWeights_mean_eq]
   exact Chain18Compact.actual_h_lt
 
 theorem securityWeights_mean :
-    securityWeights.mean ≤ (967 / 1000) * Chain18Compact.kappa :=
+    securityWeights.mean ≤ (977 / 1000) * Chain18Compact.kappa :=
   securityWeights_mean_lt.le
 
 theorem card_decode_none :
@@ -273,7 +273,7 @@ theorem postSignPositive_eq : postSignPositive = Chain18Compact.positiveValue Ch
   intro j hj
   ring
 
-theorem postSignPositive_lt : postSignPositive < 47 / 100 := by
+theorem postSignPositive_lt : postSignPositive < 477 / 1000 := by
   rw [postSignPositive_eq]
   exact Chain18Compact.actual_positive_lt
 
@@ -357,7 +357,7 @@ theorem postSignExcess_eq :
   ring
 
 theorem postSignExcess_lt :
-    postSignExcess < (47 / 100) * Chain18Compact.kappa := by
+    postSignExcess < (477 / 1000) * Chain18Compact.kappa := by
   rw [postSignExcess_eq]
   have hk : 0 < Chain18Compact.kappa := by
     unfold Chain18Compact.kappa

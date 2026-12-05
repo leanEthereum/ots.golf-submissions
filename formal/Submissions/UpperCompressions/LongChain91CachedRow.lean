@@ -153,7 +153,7 @@ theorem actual_replay_bound (m : Message) (c : Cache) :
     outE (WeightedSampling.loop 86 decode tier m Chain18Compact.L) c
       (fun s => ENNReal.ofReal
         (score s (fun r => replayScore m c r.1 r.2))) ≤
-      ENNReal.ofReal ((99 : ℝ) / 98 * securityWeights.hazard ((2 : ℝ)^86)
+      ENNReal.ofReal ((10001 : ℝ) / 10000 * securityWeights.hazard ((2 : ℝ)^86)
         (seen (WideDomains.rowDomain m) c).card
         (classCounts WideDomains.indexDomain c decode)
         (classCounts (WideDomains.rowDomain m) c decode) + tableFailure m c) := by
@@ -166,7 +166,7 @@ theorem actual_replay_bound (m : Message) (c : Cache) :
     (cached_known m c) (cached_fresh_probability m c)
     (fun g => LongChain91Empirical.rowGood
       (decode ∘ cachedRow 86 m c g))
-    ((99 : ℝ) / 98) (tableFailure m c) (by norm_num)
+    ((10001 : ℝ) / 10000) (tableFailure m c) (by norm_num)
     (fun g hg i => LongChain91Empirical.rowGood_kernel _ hg i) le_rfl
   rw [exposed_card, fixed_counts, Fintype.card_bitVec,
     Nat.cast_pow, Nat.cast_ofNat] at h
@@ -201,7 +201,7 @@ theorem excess_score_identity (r : Fin M → ℕ) :
     (r i : ℝ) * (referenceWeight i * excess i / classProbability i)
   ring
 
-/-- The empirical excess coordinate gives the sharp `47/100 + 1/1000`
+/-- The empirical excess coordinate gives the sharp `477/1000 + 1/1000`
 conditional-completion bound used after signing. -/
 theorem good_excess_payoff (c : Cache) (hc : LongChain91Empirical.Good c)
     (m : Message) :
@@ -209,7 +209,7 @@ theorem good_excess_payoff (c : Cache) (hc : LongChain91Empirical.Good c)
         (∑ i : Fin M, referenceWeight i * excess i) +
       LongChain91Empirical.excessWeights.score
         (classCounts (WideDomains.rowDomain m) c decode) / (2 : ℝ)^86 ≤
-        ((471 : ℝ) / 1000) * Chain18Compact.kappa := by
+        ((478 : ℝ) / 1000) * Chain18Compact.kappa := by
   have hs := LongChain91Empirical.good_row_excess c hc m
   have hn : (0 : ℝ) < 2^86 := by positivity
   have hd := (div_le_div_iff_of_pos_right hn).mpr hs
@@ -233,15 +233,15 @@ theorem good_excess_payoff (c : Cache) (hc : LongChain91Empirical.Good c)
       add_le_add_right hd _
     _ = (∑ i : Fin M, referenceWeight i * excess i) +
         Chain18Compact.kappa / 1000 := he
-    _ ≤ ((471 : ℝ) / 1000) * Chain18Compact.kappa := by
+    _ ≤ ((478 : ℝ) / 1000) * Chain18Compact.kappa := by
       linarith
 
 theorem actual_excess_bound (m : Message) (c : Cache)
     (hc : LongChain91Empirical.Good c) :
     outE (WeightedSampling.loop 86 decode tier m Chain18Compact.L) c
       (fun s => ENNReal.ofReal (score s (fun r => excess r.2))) ≤
-      ENNReal.ofReal ((99 : ℝ) / 98 *
-        (((471 : ℝ) / 1000) * Chain18Compact.kappa) + tableFailure m c) := by
+      ENNReal.ofReal ((10001 : ℝ) / 10000 *
+        (((478 : ℝ) / 1000) * Chain18Compact.kappa) + tableFailure m c) := by
   rw [actual_sign_payoff m c (fun _ i => excess i)
     (fun _ i => LongChain91Empirical.excess_nonneg i)]
   apply ENNReal.ofReal_le_ofReal
@@ -252,11 +252,11 @@ theorem actual_excess_bound (m : Message) (c : Cache)
     excess LongChain91Empirical.excess_nonneg 1 zero_le_one excess_le_one
     (fun g => LongChain91Empirical.rowGood
       (decode ∘ cachedRow 86 m c g))
-    ((99 : ℝ) / 98) (tableFailure m c) (by norm_num)
+    ((10001 : ℝ) / 10000) (tableFailure m c) (by norm_num)
     (fun g hg i => LongChain91Empirical.rowGood_kernel _ hg i) le_rfl
   rw [exposed_card, fixed_counts, Fintype.card_bitVec,
     Nat.cast_pow, Nat.cast_ofNat, one_mul] at h
-  change _ ≤ (99 : ℝ) / 98 *
+  change _ ≤ (10001 : ℝ) / 10000 *
     ((1 - ((seen (WideDomains.rowDomain m) c).card : ℝ) / (2 : ℝ)^86) *
       (∑ i : Fin M, referenceWeight i * excess i) +
       (∑ i : Fin M,
@@ -265,7 +265,7 @@ theorem actual_excess_bound (m : Message) (c : Cache)
       tableFailure m c at h
   rw [excess_score_identity] at h
   have hb := mul_le_mul_of_nonneg_left (good_excess_payoff c hc m)
-    (show (0 : ℝ) ≤ 99 / 98 by norm_num)
+    (show (0 : ℝ) ≤ 10001 / 10000 by norm_num)
   exact h.trans (add_le_add hb le_rfl)
 
 /-! ## Adaptive average of the row-local exception -/
@@ -384,7 +384,7 @@ theorem alternativePayoff_le (m : Message) (c : Cache)
 theorem actual_alternative_bound (m : Message) (c : Cache) :
     outE (WeightedSampling.loop 86 decode tier m Chain18Compact.L) c
       (alternatePayoff m c) ≤
-      ENNReal.ofReal ((99 : ℝ) / 98 * securityWeights.hazard ((2 : ℝ)^86)
+      ENNReal.ofReal ((10001 : ℝ) / 10000 * securityWeights.hazard ((2 : ℝ)^86)
         (seen (WideDomains.rowDomain m) c).card
         (classCounts WideDomains.indexDomain c decode)
         (classCounts (WideDomains.rowDomain m) c decode) + tableFailure m c) := by

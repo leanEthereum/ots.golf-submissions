@@ -51,7 +51,7 @@ theorem mean_nonneg : 0 ≤ mean := by
 
 theorem mean_le_kappa : mean ≤ kappa := by
   calc
-    mean ≤ (967 / 1000) * kappa :=
+    mean ≤ (977 / 1000) * kappa :=
       LongChain91Security.securityWeights_mean
     _ ≤ kappa := by
       have hk := LongChain91BudgetArithmetic.kappa_pos.le
