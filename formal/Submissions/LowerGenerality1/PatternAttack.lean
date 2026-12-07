@@ -20,24 +20,24 @@ attribute [local irreducible] hashBits blockBits pkBits msgBits securityBits max
 
 variable (S : Scheme)
 
-def targets (i : Fin numCuts) : Finset ℕ := (S.samePattern i).image Fin.val
+def targets (i : Fin numCuts) : Finset ℕ := (S.domPattern i).image Fin.val
 
 def fallback (m : Message) : Message × Signature :=
   (m, 0, List.replicate ((maxSignatureBits - nonceBits) + 1) false)
 
-def fromResult (i : Fin numCuts) (xa xr : S.graph.Assignment) (m : Message) :
+def fromResult (i : Fin numCuts) (xa xr xp : S.graph.Assignment) (m : Message) :
     Option (Nonce × ℕ) → Message × Signature
   | none => fallback m
   | some (η, n) =>
       if hn : n < numCuts then
-        (m, η, Conversion.convert S i ⟨n, hn⟩ xa xr)
+        (m, η, Conversion.convert S i ⟨n, hn⟩ xa xr xp)
       else fallback m
 
-def forgeFrom (T : ℕ) (i : Fin numCuts) (xa xr : S.graph.Assignment)
+def forgeFrom (T : ℕ) (i : Fin numCuts) (xa xr xp : S.graph.Assignment)
     (m₁ : Message) : OracleComp Spec (Message × Signature) := do
   let m₂ ← sampleBits msgBits
   if m₂ = m₁ then pure (fallback m₁) else
-    fromResult S i xa xr m₂ <$> PatternSearch.search (targets S i) m₂ T 0
+    fromResult S i xa xr xp m₂ <$> PatternSearch.search (targets S i) m₂ T 0
 
 def forge (T : ℕ) (m₁ : Message) :
     Option Signature → OracleComp Spec (Message × Signature)
@@ -48,7 +48,8 @@ def forge (T : ℕ) (m₁ : Message) :
         let i : Fin numCuts := ⟨n, hn⟩
         let xa := S.graph.decode (S.sets i) pl
         let xr ← S.graph.reconstruct (S.sets i) xa
-        forgeFrom S T i xa xr m₁
+        let xp ← S.graph.evalPublic
+        forgeFrom S T i xa xr xp m₁
       else pure (fallback m₁)
 
 def adversary (T : ℕ) : Adversary where
@@ -65,15 +66,14 @@ def check (pk : PublicKey) (m₁ : Message) (out : Message × Signature) :
 def win (p : Bool × Cache) : ℝ≥0∞ := if p.1 = true then 1 else 0
 
 theorem mem_targets (i : Fin numCuts) (n : ℕ) (hn : n ∈ targets S i) :
-    ∃ j : Fin numCuts, j.val = n ∧ S.graph.evalHash (S.sets j) = S.graph.evalHash (S.sets i) := by
+    ∃ j : Fin numCuts, j.val = n ∧ S.secretHashPattern j ⊆ S.secretHashPattern i := by
   obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hn
-  refine ⟨j,rfl, (S.hashPattern_eq_iff j i).mp ?_⟩
-  exact (Finset.mem_filter.mp hj).2
+  exact ⟨j, rfl, (Finset.mem_filter.mp hj).2⟩
 
-theorem card_targets (i : Fin numCuts) : (targets S i).card = (S.samePattern i).card :=
+theorem card_targets (i : Fin numCuts) : (targets S i).card = (S.domPattern i).card :=
   Finset.card_image_of_injective _ Fin.val_injective
 
-/-- A successful target search supplies a cache entry and an equal reconstruction pattern. -/
+/-- A successful target search supplies a cache entry and a dominated secret pattern. -/
 theorem check_fromResult (i : Fin numCuts) (x : S.graph.Assignment)
     (m₁ m₂ : Message) (hne : m₂ ≠ m₁) (c : Cache)
     (hc : S.graph.CacheConsistent x c) (η : Nonce) (n : ℕ) (hn : n ∈ targets S i)
@@ -81,20 +81,21 @@ theorem check_fromResult (i : Fin numCuts) (x : S.graph.Assignment)
     (hidx : (w.setWidth idxBits).toNat = n) :
     run (check S (S.publicKey x) m₁ (fromResult S i
       (S.graph.decode (S.sets i) (S.graph.encode (S.sets i) x))
-      (Conversion.observed S i x) m₂ (some (η,n)))) c = pure (true,c) := by
+      (Conversion.observed S i x) (Conversion.publicObserved S x) m₂ (some (η,n)))) c =
+      pure (true,c) := by
   obtain ⟨j,rfl,hj⟩ := mem_targets S i n hn
   simp only [fromResult, dif_pos j.isLt, Fin.eta, check]
-  rw [run_bind, Conversion.run_verify_convert_cached S i j x m₂ η c hc
-    (by rw [Conversion.evalHashAt, Conversion.evalHashAt, hj]) w hw hidx, pure_bind, run_pure]
+  rw [run_bind, Conversion.run_verify_convert_cached S i j x m₂ η c hc hj w hw hidx,
+    pure_bind, run_pure]
   have he : decide (m₂ ≠ m₁) = true := decide_eq_true hne
   rw [he]
   rfl
 
 /-! Query costs. -/
 
-theorem cost_forgeFrom (T : ℕ) (i : Fin numCuts) (xa xr : S.graph.Assignment)
+theorem cost_forgeFrom (T : ℕ) (i : Fin numCuts) (xa xr xp : S.graph.Assignment)
     (m₁ : Message) (hidx : blockCost (msgBits + nonceBits) = 1) :
-    CostAtMost (forgeFrom S T i xa xr m₁) T := by
+    CostAtMost (forgeFrom S T i xa xr xp m₁) T := by
   unfold forgeFrom
   refine (costAtMost_liftM_probComp _ 0).bind_le (b₂ := T) (fun m₂ => ?_) (by simp)
   split_ifs
@@ -103,28 +104,30 @@ theorem cost_forgeFrom (T : ℕ) (i : Fin numCuts) (xa xr : S.graph.Assignment)
 
 theorem cost_forge (T : ℕ) (hidx : blockCost (msgBits + nonceBits) = 1)
     {v : ℕ} (hv : ∀ i, S.graph.reconstructCost (S.sets i) ≤ v) (m₁ : Message) :
-    ∀ σ, CostAtMost (forge S T m₁ σ) (1 + v + T)
+    ∀ σ, CostAtMost (forge S T m₁ σ) (1 + v + keygenBudget + T)
   | none => costAtMost_pure _ _
   | some (η, pl) => by
     unfold forge
-    refine (costAtMost_index hidx _ _).bind_le (b₂ := v + T) (fun n => ?_) (by omega)
+    refine (costAtMost_index hidx _ _).bind_le (b₂ := v + keygenBudget + T) (fun n => ?_) (by omega)
     split_ifs with hn
-    · refine ((S.graph.costAtMost_reconstruct _ _).mono (hv ⟨n,hn⟩)).bind
-        (fun xr => cost_forgeFrom S T ⟨n,hn⟩ _ xr m₁ hidx)
+    · refine ((S.graph.costAtMost_reconstruct _ _).mono (hv ⟨n,hn⟩)).bind_le
+        (b₂ := keygenBudget + T) (fun xr => ?_) (by omega)
+      refine (S.graph.costAtMost_evalPublic.mono S.keygen_le).bind
+        (fun xp => cost_forgeFrom S T ⟨n,hn⟩ _ xr xp m₁ hidx)
     · exact costAtMost_pure _ _
 
 theorem cost_experiment (T v : ℕ)
     (hidx : blockCost (msgBits + nonceBits) = 1)
     (hv : ∀ i, S.graph.reconstructCost (S.sets i) ≤ v) :
     CostAtMost (weakExperiment S (adversary S T))
-      (keygenBudget + trials + T + 2*v + 2) := by
+      (2 * keygenBudget + trials + T + 2 * v + 2) := by
   unfold weakExperiment
   refine S.costAtMost_keygen.bind_le
-    (b₂ := trials + (1+v+T) + (1+v)) (fun kg => ?_) (by omega)
+    (b₂ := trials + (1 + v + keygenBudget + T) + (1 + v)) (fun kg => ?_) (by omega)
   refine ((costAtMost_liftM_probComp _ 0).map _).bind_le
-    (b₂ := trials + (1+v+T) + (1+v)) (fun st => ?_) (by simp)
+    (b₂ := trials + (1 + v + keygenBudget + T) + (1 + v)) (fun st => ?_) (by simp)
   refine (S.costAtMost_sign hidx kg.2 st.1).bind_le
-    (b₂ := (1+v+T) + (1+v)) (fun σ => ?_) (by omega)
+    (b₂ := (1 + v + keygenBudget + T) + (1 + v)) (fun σ => ?_) (by omega)
   refine (cost_forge S T hidx hv st.2 σ).bind (fun out => ?_)
   exact (S.costAtMost_verify hidx hv kg.1 out.1 out.2).bind_le
     (fun _ => costAtMost_pure _ 0) (by simp)
@@ -139,7 +142,7 @@ theorem search_check_ge (T : ℕ) (i : Fin numCuts) (x : S.graph.Assignment)
     E (run (PatternSearch.search (targets S i) m₂ T 0) c) (fun p =>
       E (run (check S (S.publicKey x) m₁ (fromResult S i
         (S.graph.decode (S.sets i) (S.graph.encode (S.sets i) x))
-        (Conversion.observed S i x) m₂ p.1)) p.2) win) := by
+        (Conversion.observed S i x) (Conversion.publicObserved S x) m₂ p.1)) p.2) win) := by
   apply expectedValue_mono_of_support
   intro p hp
   rcases he : p.1 with _ | ⟨η,n⟩
