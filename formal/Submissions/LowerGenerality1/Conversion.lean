@@ -1,13 +1,15 @@
 import Submissions.LowerGenerality1.Encoding
 import Submissions.LowerGenerality1.Cache
 import Submissions.LowerGenerality1.KeygenSupport
+import Submissions.LowerGenerality1.Patterns
 
 /-!
-# Moving disclosed values between equal reconstruction patterns
+# Moving disclosed values between dominated source-dependent patterns
 
-Candidates are algebraic records satisfying observed node equations. No probability law on
-records is assumed. If a target reconstructs only hash nodes already reconstructed at the signed
-index, every candidate supplies an accepted target disclosure under the same oracle.
+Candidates are algebraic records satisfying observed node equations, including all public
+(source-independent) hash outputs. No probability law on records is assumed. If a target
+reconstructs only source-dependent hash nodes already reconstructed at the signed index, every
+candidate supplies an accepted target disclosure under the same oracle.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -25,15 +27,22 @@ variable (S : Scheme)
 
 abbrev evalHashAt (i : Fin numCuts) := S.graph.evalHash (S.sets i)
 
-def cands (i : Fin numCuts) (xa xr : S.graph.Assignment) : Finset S.graph.Rec :=
+/-- Public evaluation agrees with the honest assignment on every source-independent node. -/
+def publicObserved (x : S.graph.Assignment) : S.graph.Assignment :=
+  fun v => if S.graph.HasSource v then 0 else x v
+
+def cands (i : Fin numCuts) (xa xr xp : S.graph.Assignment) : Finset S.graph.Rec :=
   Finset.univ.filter fun ξ =>
     (∀ v ∈ S.sets i, S.graph.evalRec ξ v = xa v) ∧
-      ∀ g ∈ evalHashAt S i, ξ.2 g = (S.graph.kind g).output (xr g)
+      (∀ g ∈ evalHashAt S i, ξ.2 g = (S.graph.kind g).output (xr g)) ∧
+      ∀ g, (S.graph.kind g).IsHash → ¬ S.graph.HasSource g →
+        ξ.2 g = (S.graph.kind g).output (xp g)
 
 def obsCands (i : Fin numCuts) (ξ : S.graph.Rec) : Finset S.graph.Rec :=
   Finset.univ.filter fun ξ' =>
     (∀ v ∈ S.sets i, S.graph.evalRec ξ' v = S.graph.evalRec ξ v) ∧
-      ∀ g ∈ evalHashAt S i, ξ'.2 g = ξ.2 g
+      (∀ g ∈ evalHashAt S i, ξ'.2 g = ξ.2 g) ∧
+      ∀ g, (S.graph.kind g).IsHash → ¬ S.graph.HasSource g → ξ'.2 g = ξ.2 g
 
 open Encoding
 
@@ -119,18 +128,21 @@ theorem evalTab_nodeEqs (z : S.graph.Assignment) (tg : S.graph.Tab) (i : Fin num
 theorem mem_obsCands (i : Fin numCuts) (ξ ξ' : S.graph.Rec) :
     ξ' ∈ obsCands S i ξ ↔
       (∀ v ∈ S.sets i, S.graph.evalRec ξ' v = S.graph.evalRec ξ v) ∧
-        ∀ k ∈ evalHashAt S i, ξ'.2 k = ξ.2 k := by
+        (∀ k ∈ evalHashAt S i, ξ'.2 k = ξ.2 k) ∧
+        ∀ g, (S.graph.kind g).IsHash → ¬ S.graph.HasSource g → ξ'.2 g = ξ.2 g := by
   simp only [obsCands, Finset.mem_filter, Finset.mem_univ, true_and]
 
-theorem mem_cands (i : Fin numCuts) (xa xr : S.graph.Assignment) (ξ' : S.graph.Rec) :
-    ξ' ∈ cands S i xa xr ↔
+theorem mem_cands (i : Fin numCuts) (xa xr xp : S.graph.Assignment) (ξ' : S.graph.Rec) :
+    ξ' ∈ cands S i xa xr xp ↔
       (∀ v ∈ S.sets i, S.graph.evalRec ξ' v = xa v) ∧
-        ∀ g ∈ evalHashAt S i, ξ'.2 g = (S.graph.kind g).output (xr g) :=
+        (∀ g ∈ evalHashAt S i, ξ'.2 g = (S.graph.kind g).output (xr g)) ∧
+        ∀ g, (S.graph.kind g).IsHash → ¬ S.graph.HasSource g →
+          ξ'.2 g = (S.graph.kind g).output (xp g) :=
   ⟨fun h => (Finset.mem_filter.1 h).2, fun h => Finset.mem_filter.2 ⟨Finset.mem_univ _, h⟩⟩
 
 theorem cand_agree (i : Fin numCuts) (ξ ξ' : S.graph.Rec) (h : ξ' ∈ obsCands S i ξ) :
     ∀ v, S.graph.Visited (S.sets i) v → S.graph.evalRec ξ' v = S.graph.evalRec ξ v := by
-  obtain ⟨hrev, hout⟩ := (mem_obsCands S i ξ ξ').1 h
+  obtain ⟨hrev, hout, _⟩ := (mem_obsCands S i ξ ξ').1 h
   intro v
   induction v using WellFoundedLT.induction with
   | _ v ih =>
@@ -149,10 +161,30 @@ theorem cand_agree (i : Fin numCuts) (ξ ξ' : S.graph.Rec) (h : ξ' ∈ obsCand
       exact NodeKind.value_congr _ _ _ _ _ fun w hw =>
         ih w ((S.graph.kind v).lt_of_mem_parents hw) (Graph.Visited.parent hv hA hw)
 
+theorem cand_agree_public (i : Fin numCuts) (ξ ξ' : S.graph.Rec) (h : ξ' ∈ obsCands S i ξ) :
+    ∀ v, ¬ S.graph.HasSource v → S.graph.evalRec ξ' v = S.graph.evalRec ξ v := by
+  obtain ⟨_, _, hpub⟩ := (mem_obsCands S i ξ ξ').1 h
+  intro v
+  induction v using WellFoundedLT.induction with
+  | _ v ih =>
+    intro hns
+    have hnsrc := S.graph.not_isSource_of_not_hasSource hns
+    rw [S.graph.evalRec_apply ξ', S.graph.evalRec_apply ξ,
+      value_ne_source S _ (ξ'.1 v) (ξ.1 v) _ hnsrc]
+    have h2 : (S.graph.kind v).value (S.graph.evalRec ξ') (ξ.1 v) (ξ'.2 v) =
+        (S.graph.kind v).value (S.graph.evalRec ξ') (ξ.1 v) (ξ.2 v) := by
+      by_cases hh : (S.graph.kind v).IsHash
+      · rw [hpub v hh hns]
+      · exact value_nonHash S _ _ _ _ hh
+    rw [h2]
+    exact NodeKind.value_congr _ _ _ _ _ fun w hw =>
+      ih w ((S.graph.kind v).lt_of_mem_parents hw) (S.graph.not_hasSource_parent hns hw)
+
 theorem cands_eq (i : Fin numCuts) (z : S.graph.Assignment) (tg : S.graph.Tab) :
     cands S i (S.graph.decode (S.sets i) (S.graph.encode (S.sets i) (S.graph.evalTab z tg)))
       (S.graph.reconTab tg (S.sets i)
-        (S.graph.decode (S.sets i) (S.graph.encode (S.sets i) (S.graph.evalTab z tg)))) =
+        (S.graph.decode (S.sets i) (S.graph.encode (S.sets i) (S.graph.evalTab z tg))))
+      (publicObserved S (S.graph.evalTab z tg)) =
     obsCands S i (S.graph.recOf z tg) := by
   have hxr := reconTab_decode_encode_eq S tg i _ (evalTab_nodeEqs S z tg i)
   ext ξ'
@@ -163,17 +195,36 @@ theorem cands_eq (i : Fin numCuts) (z : S.graph.Assignment) (tg : S.graph.Tab) :
       rw [Graph.evalRec_recOf, h v hv, decode_encode _ _ v hv]
     · intro h v hv
       rw [h v hv, Graph.evalRec_recOf, decode_encode _ _ v hv]
-  · apply forall₂_congr
-    intro v hv
-    have hv' := (mem_evalHashAt S i v).1 hv
-    rw [hxr v hv'.1]
-    conv_lhs => rw [evalTab_apply]
-    rw [output_value_hash S _ _ _ hv'.2.2]
-    rfl
+  · apply and_congr
+    · apply forall₂_congr
+      intro v hv
+      have hv' := (mem_evalHashAt S i v).1 hv
+      rw [hxr v hv'.1]
+      conv_lhs => rw [evalTab_apply]
+      rw [output_value_hash S _ _ _ hv'.2.2]
+      rfl
+    · apply forall₃_congr
+      intro g hg hns
+      simp only [publicObserved, hns, if_false]
+      conv_lhs => rw [evalTab_apply]
+      rw [output_value_hash S _ _ _ hg]
+      rfl
+
+theorem evalHash_mem_or_public (i j : Fin numCuts)
+    (hsub : S.secretHashPattern j ⊆ S.secretHashPattern i)
+    (v : Fin S.graph.size) (hv : v ∈ evalHashAt S j) :
+    v ∈ evalHashAt S i ∨ ¬ S.graph.HasSource v := by
+  by_cases hi : v ∈ evalHashAt S i
+  · exact Or.inl hi
+  · refine Or.inr fun hs => hi ?_
+    have hne : v ≠ S.graph.root := fun hr => hi (hr ▸ S.root_mem_evalHash i)
+    have hmem : v ∈ S.secretHashPattern j :=
+      Finset.mem_filter.mpr ⟨Finset.mem_erase.mpr ⟨hne, hv⟩, hs⟩
+    exact Finset.mem_of_mem_erase (S.secretHashPattern_subset_hashPattern i (hsub hmem))
 
 theorem forged_nodeEqs (i j : Fin numCuts) (z : S.graph.Assignment) (tg : S.graph.Tab)
     (ξ' : S.graph.Rec) (hc : ξ' ∈ obsCands S i (S.graph.recOf z tg))
-    (hsub : evalHashAt S j ⊆ evalHashAt S i) :
+    (hsub : S.secretHashPattern j ⊆ S.secretHashPattern i) :
     ∀ v, S.graph.Visited (S.sets j) v → v ∉ S.sets j →
       S.graph.evalRec ξ' v = (S.graph.kind v).value (S.graph.evalRec ξ') 0
         (tg v ((S.graph.kind v).input (S.graph.evalRec ξ'))) := by
@@ -183,15 +234,21 @@ theorem forged_nodeEqs (i j : Fin numCuts) (z : S.graph.Assignment) (tg : S.grap
   rw [value_ne_source S _ (ξ'.1 v) 0 _ hns]
   by_cases hh : (S.graph.kind v).IsHash
   · congr 1
-    by_cases hi : v ∈ evalHashAt S i
-    · have hout := ((mem_obsCands S i _ ξ').1 hc).2 v hi
+    rcases evalHash_mem_or_public S i j hsub v ((mem_evalHashAt S j v).2 ⟨hv, hA, hh⟩) with
+      hi | hpub
+    · have hout := ((mem_obsCands S i _ ξ').1 hc).2.1 v hi
       rw [hout]
       have hi' := (mem_evalHashAt S i v).1 hi
       change tg v ((S.graph.kind v).input (S.graph.evalTab z tg)) = _
       rw [← Graph.evalRec_recOf]
       exact congrArg (tg v) (input_congr S _ _ fun w hw =>
         (cand_agree S i _ ξ' hc w (Graph.Visited.parent hi'.1 hi'.2.1 hw)).symm)
-    · exact (hi (hsub ((mem_evalHashAt S j v).2 ⟨hv, hA, hh⟩))).elim
+    · have hout := ((mem_obsCands S i _ ξ').1 hc).2.2 v hh hpub
+      rw [hout]
+      change tg v ((S.graph.kind v).input (S.graph.evalTab z tg)) = _
+      rw [← Graph.evalRec_recOf]
+      exact congrArg (tg v) (input_congr S _ _ fun w hw =>
+        (cand_agree_public S i _ ξ' hc w (S.graph.not_hasSource_parent hpub hw)).symm)
   · exact value_nonHash S _ _ _ _ hh
 
 theorem forged_root (i : Fin numCuts) (z : S.graph.Assignment) (tg : S.graph.Tab)
@@ -201,21 +258,21 @@ theorem forged_root (i : Fin numCuts) (z : S.graph.Assignment) (tg : S.graph.Tab
 
 
 /-- Choose a candidate using only the observations; computational effort is uncharged. -/
-def chooseRecord (i : Fin numCuts) (xa xr : S.graph.Assignment) : S.graph.Rec :=
-  if h : (cands S i xa xr).Nonempty then Classical.choose h else
+def chooseRecord (i : Fin numCuts) (xa xr xp : S.graph.Assignment) : S.graph.Rec :=
+  if h : (cands S i xa xr xp).Nonempty then Classical.choose h else
     (fun _ => 0, fun _ => 0)
 
-theorem chooseRecord_mem (i : Fin numCuts) (xa xr : S.graph.Assignment)
-    (h : (cands S i xa xr).Nonempty) :
-    chooseRecord S i xa xr ∈ cands S i xa xr := by
+theorem chooseRecord_mem (i : Fin numCuts) (xa xr xp : S.graph.Assignment)
+    (h : (cands S i xa xr xp).Nonempty) :
+    chooseRecord S i xa xr xp ∈ cands S i xa xr xp := by
   simp only [chooseRecord, dif_pos h]
   exact Classical.choose_spec h
 
-def convert (i j : Fin numCuts) (xa xr : S.graph.Assignment) : List Bool :=
-  S.graph.encode (S.sets j) (S.graph.evalRec (chooseRecord S i xa xr))
+def convert (i j : Fin numCuts) (xa xr xp : S.graph.Assignment) : List Bool :=
+  S.graph.encode (S.sets j) (S.graph.evalRec (chooseRecord S i xa xr xp))
 
-theorem length_convert (i j : Fin numCuts) (xa xr : S.graph.Assignment) :
-    (convert S i j xa xr).length = S.graph.revealBits (S.sets j) :=
+theorem length_convert (i j : Fin numCuts) (xa xr xp : S.graph.Assignment) :
+    (convert S i j xa xr xp).length = S.graph.revealBits (S.sets j) :=
   length_encode _ _
 
 /-- A candidate makes exactly the already known input query at every old evaluated hash. -/
@@ -227,23 +284,33 @@ theorem candidate_input_eq (i : Fin numCuts) (ξ ξ' : S.graph.Rec)
   exact input_congr S _ _ fun w hw =>
     cand_agree S i ξ ξ' hc w (Graph.Visited.parent hv'.1 hv'.2.1 hw)
 
-/-- A total pure disclosure converter preserves the root when no new hash node is evaluated. -/
+/-- A candidate makes the honest input query at every public node. -/
+theorem candidate_input_eq_public (i : Fin numCuts) (ξ ξ' : S.graph.Rec)
+    (hc : ξ' ∈ obsCands S i ξ) (v : Fin S.graph.size) (hns : ¬ S.graph.HasSource v) :
+    (S.graph.kind v).input (S.graph.evalRec ξ') =
+      (S.graph.kind v).input (S.graph.evalRec ξ) :=
+  input_congr S _ _ fun w hw =>
+    cand_agree_public S i ξ ξ' hc w (S.graph.not_hasSource_parent hns hw)
+
+/-- A total pure disclosure converter preserves the root when no new source-dependent hash node
+is evaluated. -/
 theorem recon_convert_root (i j : Fin numCuts) (z : S.graph.Assignment) (tg : S.graph.Tab)
-    (hsub : evalHashAt S j ⊆ evalHashAt S i) :
+    (hsub : S.secretHashPattern j ⊆ S.secretHashPattern i) :
     let xa := S.graph.decode (S.sets i) (S.graph.encode (S.sets i) (S.graph.evalTab z tg))
     let xr := S.graph.reconTab tg (S.sets i) xa
-    S.graph.reconTab tg (S.sets j) (S.graph.decode (S.sets j) (convert S i j xa xr))
+    let xp := publicObserved S (S.graph.evalTab z tg)
+    S.graph.reconTab tg (S.sets j) (S.graph.decode (S.sets j) (convert S i j xa xr xp))
       S.graph.root = S.graph.evalTab z tg S.graph.root := by
-  intro xa xr
-  have heq : cands S i xa xr = obsCands S i (S.graph.recOf z tg) := cands_eq S i z tg
-  have hn : (cands S i xa xr).Nonempty := by
+  intro xa xr xp
+  have heq : cands S i xa xr xp = obsCands S i (S.graph.recOf z tg) := cands_eq S i z tg
+  have hn : (cands S i xa xr xp).Nonempty := by
     rw [heq]
     refine ⟨S.graph.recOf z tg, ?_⟩
     rw [mem_obsCands]
-    exact ⟨fun _ _ => rfl, fun _ _ => rfl⟩
-  have hc : chooseRecord S i xa xr ∈ obsCands S i (S.graph.recOf z tg) := by
+    exact ⟨fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ => rfl⟩
+  have hc : chooseRecord S i xa xr xp ∈ obsCands S i (S.graph.recOf z tg) := by
     rw [← heq]
-    exact chooseRecord_mem S i xa xr hn
+    exact chooseRecord_mem S i xa xr xp hn
   unfold convert
   rw [reconTab_decode_encode_eq S tg j _ (forged_nodeEqs S i j z tg _ hc hsub)
     _ Graph.Visited.root]
@@ -365,32 +432,37 @@ theorem run_reconstruct_encode_cached (tg : S.graph.Tab) (j : Fin numCuts)
   rw [he]
   exact hc v hv
 
-/-- Conversion runs entirely on cache entries already present after the honest reconstruction. -/
+/-- Conversion runs entirely on cache entries already present after keygen and reconstruction. -/
 theorem run_convert_reconstruct (i j : Fin numCuts) (z : S.graph.Assignment)
-    (tg : S.graph.Tab) (c : Cache) (hsub : evalHashAt S j ⊆ evalHashAt S i)
-    (hcache : ∀ v ∈ evalHashAt S i,
+    (tg : S.graph.Tab) (c : Cache) (hsub : S.secretHashPattern j ⊆ S.secretHashPattern i)
+    (hcache : ∀ v, (S.graph.kind v).IsHash →
       c ⟨(S.graph.kind v).inLen, (S.graph.kind v).input (S.graph.evalTab z tg)⟩ =
         some (tg v ((S.graph.kind v).input (S.graph.evalTab z tg)))) :
     let xa := S.graph.decode (S.sets i) (S.graph.encode (S.sets i) (S.graph.evalTab z tg))
     let xr := S.graph.reconTab tg (S.sets i) xa
-    run (S.graph.reconstruct (S.sets j) (S.graph.decode (S.sets j) (convert S i j xa xr))) c =
-      pure (S.graph.reconTab tg (S.sets j) (S.graph.decode (S.sets j) (convert S i j xa xr)), c) := by
-  intro xa xr
-  have heq : cands S i xa xr = obsCands S i (S.graph.recOf z tg) := cands_eq S i z tg
-  have hn : (cands S i xa xr).Nonempty := by
+    let xp := publicObserved S (S.graph.evalTab z tg)
+    run (S.graph.reconstruct (S.sets j) (S.graph.decode (S.sets j) (convert S i j xa xr xp))) c =
+      pure (S.graph.reconTab tg (S.sets j) (S.graph.decode (S.sets j) (convert S i j xa xr xp)), c) := by
+  intro xa xr xp
+  have heq : cands S i xa xr xp = obsCands S i (S.graph.recOf z tg) := cands_eq S i z tg
+  have hn : (cands S i xa xr xp).Nonempty := by
     rw [heq]
     refine ⟨S.graph.recOf z tg, ?_⟩
     rw [mem_obsCands]
-    exact ⟨fun _ _ => rfl, fun _ _ => rfl⟩
-  have hξ : chooseRecord S i xa xr ∈ obsCands S i (S.graph.recOf z tg) := by
+    exact ⟨fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ => rfl⟩
+  have hξ : chooseRecord S i xa xr xp ∈ obsCands S i (S.graph.recOf z tg) := by
     rw [← heq]
-    exact chooseRecord_mem S i xa xr hn
+    exact chooseRecord_mem S i xa xr xp hn
   apply run_reconstruct_encode_cached S tg j _ c (forged_nodeEqs S i j z tg _ hξ hsub)
   intro v hv
-  have he := candidate_input_eq S i _ _ hξ v (hsub hv)
-  rw [Graph.evalRec_recOf] at he
+  have hv' := (mem_evalHashAt S j v).1 hv
+  have he : (S.graph.kind v).input (S.graph.evalRec (chooseRecord S i xa xr xp)) =
+      (S.graph.kind v).input (S.graph.evalTab z tg) := by
+    rcases evalHash_mem_or_public S i j hsub v hv with hi | hpub
+    · simpa [Graph.evalRec_recOf] using candidate_input_eq S i _ _ hξ v hi
+    · simpa [Graph.evalRec_recOf] using candidate_input_eq_public S i _ _ hξ v hpub
   rw [he]
-  exact hcache v (hsub hv)
+  exact hcache v hv'.2.2
 
 /-- A cached index query preserves the cache. -/
 theorem run_index_cached (m : Message) (η : Nonce) (c : Cache)
@@ -407,17 +479,18 @@ theorem run_index_cached (m : Message) (η : Nonce) (c : Cache)
 /-- With a cached target index, the converted signature verifies deterministically. -/
 theorem run_verify_convert (i j : Fin numCuts) (z : S.graph.Assignment)
     (tg : S.graph.Tab) (m : Message) (η : Nonce) (c : Cache)
-    (hsub : evalHashAt S j ⊆ evalHashAt S i)
-    (hcache : ∀ v ∈ evalHashAt S i,
+    (hsub : S.secretHashPattern j ⊆ S.secretHashPattern i)
+    (hcache : ∀ v, (S.graph.kind v).IsHash →
       c ⟨(S.graph.kind v).inLen, (S.graph.kind v).input (S.graph.evalTab z tg)⟩ =
         some (tg v ((S.graph.kind v).input (S.graph.evalTab z tg))))
     (w : BitVec hashBits) (hw : c ⟨msgBits + nonceBits, m ++ η⟩ = some w)
     (hidx : (w.setWidth idxBits).toNat = j.val) :
     let xa := S.graph.decode (S.sets i) (S.graph.encode (S.sets i) (S.graph.evalTab z tg))
     let xr := S.graph.reconTab tg (S.sets i) xa
-    run (S.verify (S.publicKey (S.graph.evalTab z tg)) m (η, convert S i j xa xr)) c =
+    let xp := publicObserved S (S.graph.evalTab z tg)
+    run (S.verify (S.publicKey (S.graph.evalTab z tg)) m (η, convert S i j xa xr xp)) c =
       pure (true,c) := by
-  intro xa xr
+  intro xa xr xp
   unfold Scheme.verify
   rw [run_bind, run_index_cached m η c w hw, pure_bind]
   simp only
@@ -499,22 +572,95 @@ theorem run_honest_reconstruct (i : Fin numCuts) (x : S.graph.Assignment) (c : C
     cacheTab_cached S x c hc v ((mem_evalHashAt S i v).1 hv).2.2)]
   rw [recon_honest_eq_observed S i x c hc]
 
+/-- Public evaluation runs deterministically on the key-generation cache without adding entries. -/
+theorem run_evalPublic_cached (x : S.graph.Assignment) (c : Cache)
+    (hc : S.graph.CacheConsistent x c) :
+    run S.graph.evalPublic c = pure (publicObserved S x, c) := by
+  let y := publicObserved S x
+  let tg := cacheTab S c
+  have hx := evalTab_cacheTab S x c hc
+  let step : S.graph.Assignment → Fin S.graph.size → OracleComp Spec S.graph.Assignment :=
+    fun a v =>
+      if S.graph.HasSource v then pure (Function.update a v 0)
+      else Function.update a v <$> S.graph.evalNode a v (pure 0)
+  have hstep : ∀ a v, (∀ w ∈ (S.graph.kind v).parents, a w = y w) →
+      run (step a v) c = pure (Function.update a v (y v), c) := by
+    intro a v hparents
+    dsimp only [step]
+    by_cases hs : S.graph.HasSource v
+    · rw [if_pos hs, run_pure]
+      simp [y, publicObserved, hs]
+    · rw [if_neg hs, run_map]
+      have hparx : ∀ w ∈ (S.graph.kind v).parents, a w = x w := by
+        intro w hw
+        have hns := S.graph.not_hasSource_parent hs hw
+        simpa [y, publicObserved, hns] using hparents w hw
+      rw [run_evalNode_cached S a v 0 (tg v ((S.graph.kind v).input a)) c (fun hh => ?_)]
+      · simp only [map_pure]
+        congr 2
+        have hv1 : (S.graph.kind v).value a 0 (tg v ((S.graph.kind v).input a)) =
+            (S.graph.kind v).value x 0 (tg v ((S.graph.kind v).input x)) :=
+          NodeKind.value_input_congr _ _ (tg v) a x hparx
+        have hv2 : (S.graph.kind v).value x 0 (tg v ((S.graph.kind v).input x)) =
+            (S.graph.kind v).value x (x v) (tg v ((S.graph.kind v).input x)) :=
+          value_ne_source S x 0 (x v) _ (S.graph.not_isSource_of_not_hasSource hs)
+        have hv3 : (S.graph.kind v).value x (x v) (tg v ((S.graph.kind v).input x)) = x v := by
+          have h := evalTab_apply S x tg v
+          rw [hx] at h
+          exact h.symm
+        have hyv : y v = x v := by simp [y, publicObserved, hs]
+        rw [hv1, hv2, hv3, ← hyv]
+      · rw [input_congr S a x hparx]
+        exact cacheTab_cached S x c hc v hh
+  have hfold : ∀ (l : List (Fin S.graph.size)), l.Pairwise (· < ·) →
+      ∀ (a : S.graph.Assignment), (∀ w, w ∉ l → a w = y w) →
+        run (l.foldlM step a) c = pure (y, c) := by
+    intro l hl
+    induction l with
+    | nil =>
+      intro a ha
+      have he : a = y := funext fun w => ha w (by simp)
+      subst he
+      exact run_pure y c
+    | cons u l ih =>
+      rw [List.pairwise_cons] at hl
+      intro a ha
+      have hpar : ∀ w ∈ (S.graph.kind u).parents, a w = y w := by
+        intro w hw
+        apply ha
+        intro hm
+        have hwu := (S.graph.kind u).lt_of_mem_parents hw
+        rcases List.mem_cons.1 hm with rfl | hm
+        · exact lt_irrefl _ hwu
+        · exact not_lt_of_ge (hl.1 w hm).le hwu
+      rw [List.foldlM_cons, run_bind, hstep a u hpar, pure_bind]
+      apply ih hl.2
+      intro w hw
+      dsimp only
+      by_cases he : w = u
+      · subst he; exact Function.update_self ..
+      · rw [Function.update_of_ne he]
+        exact ha w (by simp [he, hw])
+  exact hfold (List.finRange S.graph.size) (List.pairwise_lt_finRange _) _
+    (fun w hw => (hw (List.mem_finRange w)).elim)
+
 /-- Cache-level conversion theorem used directly by the adversary analysis. -/
 theorem run_verify_convert_cached (i j : Fin numCuts) (x : S.graph.Assignment)
     (m : Message) (η : Nonce) (c : Cache)
-    (hc : S.graph.CacheConsistent x c) (hsub : evalHashAt S j ⊆ evalHashAt S i)
+    (hc : S.graph.CacheConsistent x c) (hsub : S.secretHashPattern j ⊆ S.secretHashPattern i)
     (w : BitVec hashBits) (hw : c ⟨msgBits + nonceBits, m ++ η⟩ = some w)
     (hidx : (w.setWidth idxBits).toNat = j.val) :
     run (S.verify (S.publicKey x) m (η,
-      convert S i j (S.graph.decode (S.sets i) (S.graph.encode (S.sets i) x)) (observed S i x))) c =
+      convert S i j (S.graph.decode (S.sets i) (S.graph.encode (S.sets i) x))
+        (observed S i x) (publicObserved S x))) c =
       pure (true,c) := by
   have hx := evalTab_cacheTab S x c hc
-  have hcache : ∀ v ∈ evalHashAt S i,
+  have hcache : ∀ v, (S.graph.kind v).IsHash →
       c ⟨(S.graph.kind v).inLen, (S.graph.kind v).input (S.graph.evalTab x (cacheTab S c))⟩ =
         some (cacheTab S c v ((S.graph.kind v).input (S.graph.evalTab x (cacheTab S c)))) := by
     rw [hx]
-    intro v hv
-    exact cacheTab_cached S x c hc v ((mem_evalHashAt S i v).1 hv).2.2
+    intro v hh
+    exact cacheTab_cached S x c hc v hh
   have h := run_verify_convert S i j x (cacheTab S c) m η c hsub hcache w hw hidx
   dsimp only at h
   rw [hx, recon_honest_eq_observed S i x c hc] at h

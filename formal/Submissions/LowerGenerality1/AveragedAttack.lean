@@ -1,7 +1,7 @@
 import Submissions.LowerGenerality1.PatternAttack
 import Submissions.LowerGenerality1.AveragedSearch
 
-/-! Retain all reconstruction-pattern classes in the signature-conversion attack. -/
+/-! Retain all dominated source-dependent pattern classes in the signature-conversion attack. -/
 
 open OracleSpec OracleComp OracleComp.EvalDist ENNReal
 noncomputable section
@@ -18,16 +18,17 @@ theorem forgeFrom_success_ge (S : Scheme) (i : Fin numCuts)
     (hc : S.graph.CacheConsistent x c)
     (D : Finset Query) (hD : BareLower.HasSupport c D) (hcardD : D.card ≤ 2 ^ 22)
     (m₁ : Message) :
-    (99 / 100 : ℝ≥0∞) * AveragedSearch.hitRate (S.samePattern i).card ≤ E (run
-      (forgeFrom S (2 ^ 122) i
+    (99 / 100 : ℝ≥0∞) * AveragedSearch.hitRate (S.domPattern i).card ≤ E (run
+      (forgeFrom S (2 ^ 100) i
         (S.graph.decode (S.sets i) (S.graph.encode (S.sets i) x))
-        (Conversion.observed S i x) m₁ >>= check S (S.publicKey x) m₁) c) win := by
+        (Conversion.observed S i x) (Conversion.publicObserved S x) m₁ >>=
+          check S (S.publicKey x) m₁) c) win := by
   unfold forgeFrom
   rw [bind_assoc, run_bind, E_bind, sampleBits, run_liftM, E_map]
   have hmass := BareLower.fresh_new_mass_paper_99 hD hcardD m₁
   refine le_trans ?_ (BareLower.expectedValue_ge_indicator ($ᵗ BitVec msgBits)
-    (fun m₂ => BareLower.FreshMessage c m₂ ∧ m₂ ≠ m₁) _ (AveragedSearch.hitRate (S.samePattern i).card) ?_)
-  · refine (mul_le_mul_left hmass (AveragedSearch.hitRate (S.samePattern i).card)).trans ?_
+    (fun m₂ => BareLower.FreshMessage c m₂ ∧ m₂ ≠ m₁) _ (AveragedSearch.hitRate (S.domPattern i).card) ?_)
+  · refine (mul_le_mul_left hmass (AveragedSearch.hitRate (S.domPattern i).card)).trans ?_
     apply mul_le_mul_left
     apply E_mono
     intro m
@@ -53,8 +54,8 @@ theorem forge_success_ge (S : Scheme) (i : Fin numCuts)
     (w : BitVec hashBits)
     (hw : c ⟨msgBits + nonceBits,m₁ ++ η₁⟩ = some w)
     (hidx : (w.setWidth idxBits).toNat = i.val) :
-    (99 / 100 : ℝ≥0∞) * AveragedSearch.hitRate (S.samePattern i).card ≤ E (run
-      (forge S (2 ^ 122) m₁ (some (η₁,S.graph.encode (S.sets i) x)) >>=
+    (99 / 100 : ℝ≥0∞) * AveragedSearch.hitRate (S.domPattern i).card ≤ E (run
+      (forge S (2 ^ 100) m₁ (some (η₁,S.graph.encode (S.sets i) x)) >>=
         check S (S.publicKey x) m₁) c) win := by
   unfold forge
   rw [bind_assoc, run_bind, Conversion.run_index_cached m₁ η₁ c w hw, E_bind, E_pure]
@@ -64,6 +65,7 @@ theorem forge_success_ge (S : Scheme) (i : Fin numCuts)
   rw [dif_pos i.isLt]
   simp only [Fin.eta, bind_assoc]
   rw [run_bind, Conversion.run_honest_reconstruct S i x c hc, E_bind, E_pure]
+  rw [run_bind, Conversion.run_evalPublic_cached S x c hc, E_bind, E_pure]
   exact forgeFrom_success_ge S i x c hc D hD hcardD m₁
 
 end OptimalOTS.AveragedAttack

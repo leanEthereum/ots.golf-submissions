@@ -58,6 +58,22 @@ def hashPattern (i : Fin numCuts) : Finset (Fin S.graph.size) :=
 def samePattern (i : Fin numCuts) : Finset (Fin numCuts) :=
   Finset.univ.filter fun j => S.hashPattern j = S.hashPattern i
 
+/-- Source-dependent non-root hash nodes reconstructed at index `i`. -/
+def secretHashPattern (i : Fin numCuts) : Finset (Fin S.graph.size) :=
+  (S.hashPattern i).filter S.graph.HasSource
+
+/-- All indices whose source-dependent reconstruction pattern is contained in `i`'s. -/
+def domPattern (i : Fin numCuts) : Finset (Fin numCuts) :=
+  Finset.univ.filter fun j => S.secretHashPattern j ⊆ S.secretHashPattern i
+
+theorem secretHashPattern_subset_hashPattern (i : Fin numCuts) :
+    S.secretHashPattern i ⊆ S.hashPattern i :=
+  Finset.filter_subset _ _
+
+theorem card_secretHashPattern_le (i : Fin numCuts) :
+    (S.secretHashPattern i).card ≤ (S.hashPattern i).card :=
+  Finset.card_le_card (S.secretHashPattern_subset_hashPattern i)
+
 theorem root_mem_evalHash (i : Fin numCuts) :
     S.graph.root ∈ S.graph.evalHash (S.sets i) := by
   simp only [Graph.evalHash, Graph.evaluated, Finset.mem_filter, Finset.mem_univ, true_and]

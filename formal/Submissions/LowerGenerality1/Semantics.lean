@@ -228,6 +228,29 @@ theorem reconTab_eq_of_visited (tg : G.Tab) (A : Finset (Fin G.size)) (a : G.Ass
       refine NodeKind.value_input_congr _ _ (tg v) _ _ fun w hw => ?_
       exact ih w ((G.kind v).lt_of_mem_parents hw) (Graph.Visited.parent hv hA hw)
 
+/-! ## Secret-source dependence and public evaluation -/
+
+/-- `HasSource v` holds when `v` has at least one secret source ancestor (including `v` itself). -/
+inductive HasSource : Fin G.size → Prop
+  | source {v} : (G.kind v).IsSource → HasSource v
+  | parent {v w} : w ∈ (G.kind v).parents → HasSource w → HasSource v
+
+theorem not_hasSource_parent {v w : Fin G.size} (h : ¬ G.HasSource v)
+    (hw : w ∈ (G.kind v).parents) : ¬ G.HasSource w :=
+  fun hs => h (HasSource.parent hw hs)
+
+theorem not_isSource_of_not_hasSource {v : Fin G.size} (h : ¬ G.HasSource v) :
+    ¬ (G.kind v).IsSource :=
+  fun hs => h (HasSource.source hs)
+
+/-- Evaluate every public (source-independent) node of the graph in topological order. -/
+def evalPublic : OracleComp Spec G.Assignment :=
+  (List.finRange G.size).foldlM
+    (fun x v =>
+      if G.HasSource v then pure (Function.update x v 0)
+      else Function.update x v <$> G.evalNode x v (pure 0))
+    (fun _ => 0)
+
 end Dag.Graph
 
 end OptimalOTS

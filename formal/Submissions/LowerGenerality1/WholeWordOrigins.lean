@@ -57,6 +57,29 @@ private theorem sum_toFinset_le {α : Type*} [DecidableEq α] (f : α → ℕ) (
     · rw [Finset.sum_insert ha]
       exact Nat.add_le_add_left ih _
 
+private theorem nodeOrigins_base {v : Fin G.size} (hv : (G.kind v).IsHash ∨ (G.kind v).IsSource) :
+    G.nodeOrigins v = {v} := by
+  ext h
+  rw [G.mem_nodeOrigins, Finset.mem_singleton]
+  constructor
+  · intro ho
+    exact Graph.Origin.eq_of_hash_or_source G ho hv
+  · rintro rfl
+    exact Graph.Origin.base hv
+
+private theorem nodeOrigins_det {v : Fin G.size}
+    (hnh : ¬ (G.kind v).IsHash) (hns : ¬ (G.kind v).IsSource) :
+    G.nodeOrigins v = (G.kind v).parents.biUnion G.nodeOrigins := by
+  ext h
+  simp only [G.mem_nodeOrigins, Finset.mem_biUnion]
+  constructor
+  · intro ho
+    cases ho with
+    | base hb => exact (hb.elim hnh hns).elim
+    | step _ _ hp ho => exact ⟨_, hp, ho⟩
+  · rintro ⟨w, hw, ho⟩
+    exact Graph.Origin.step hnh hns hw ho
+
 end WholeWordOrigins
 
 namespace Dag.Graph
@@ -112,6 +135,55 @@ theorem card_disclosureOrigins_mul128_le (hwhole : G.WholeWords)
     _ = ∑ v ∈ A, 128 * (G.hashOrigins v).card := Finset.mul_sum _ _ _
     _ ≤ G.revealBits A := Finset.sum_le_sum fun v _ => G.card_hashOrigins_mul128_le hwhole v
 
+/-- Whole-word operations cannot pack a new hash or source origin into fewer than 128 bits. -/
+theorem card_nodeOrigins_mul128_le (hwhole : G.WholeWords) (v : Fin G.size) :
+    128 * (G.nodeOrigins v).card ≤ G.len v := by
+  induction v using WellFoundedLT.induction with
+  | ind v ih =>
+    have hv := hwhole v
+    cases hk : G.kind v with
+    | source =>
+      have hs : (G.kind v).IsSource := by simp [hk, NodeKind.IsSource]
+      rw [WholeWordOrigins.nodeOrigins_base G (Or.inr hs), Finset.card_singleton, Nat.mul_one]
+      simp only [hk, wordBits] at hv
+      omega
+    | hash p hp hl =>
+      have hh : (G.kind v).IsHash := by simp [hk, NodeKind.IsHash]
+      rw [WholeWordOrigins.nodeOrigins_base G (Or.inl hh), Finset.card_singleton, Nat.mul_one,
+        hl, hashBits]
+      omega
+    | det ps hp f hf =>
+      have hnh : ¬ (G.kind v).IsHash := by simp [hk, NodeKind.IsHash]
+      have hns : ¬ (G.kind v).IsSource := by simp [hk, NodeKind.IsSource]
+      simp only [hk] at hv
+      rw [WholeWordOrigins.nodeOrigins_det G hnh hns]
+      simp only [hk, NodeKind.parents]
+      rcases hv with ⟨hps, _⟩ | ⟨ws, hps, hlen, _⟩ | ⟨p, high, hhash, hps, hlen, _⟩
+      · rw [hps, Finset.biUnion_empty, Finset.card_empty, Nat.mul_zero]
+        exact Nat.zero_le _
+      · calc
+          128 * (ps.biUnion G.nodeOrigins).card ≤
+              128 * ∑ p ∈ ps, (G.nodeOrigins p).card :=
+            Nat.mul_le_mul_left _ Finset.card_biUnion_le
+          _ = ∑ p ∈ ps, 128 * (G.nodeOrigins p).card := Finset.mul_sum _ _ _
+          _ ≤ ∑ p ∈ ps, G.len p := Finset.sum_le_sum fun p hp' => ih p (hp p hp')
+          _ ≤ (ws.map G.len).sum := by
+            rw [hps]
+            exact WholeWordOrigins.sum_toFinset_le G.len ws
+          _ = G.len v := hlen.symm
+      · rw [hps, Finset.singleton_biUnion, WholeWordOrigins.nodeOrigins_base G (Or.inl hhash),
+          Finset.card_singleton, hlen, wordBits]
+
+/-- Union over a payload bounds all hash-or-source origins by payload bits divided by 128. -/
+theorem card_allOrigins_mul128_le (hwhole : G.WholeWords)
+    (A : Finset (Fin G.size)) :
+    128 * (G.allOrigins A).card ≤ G.revealBits A := by
+  calc
+    128 * (G.allOrigins A).card ≤ 128 * ∑ v ∈ A, (G.nodeOrigins v).card :=
+      Nat.mul_le_mul_left _ Finset.card_biUnion_le
+    _ = ∑ v ∈ A, 128 * (G.nodeOrigins v).card := Finset.mul_sum _ _ _
+    _ ≤ G.revealBits A := Finset.sum_le_sum fun v _ => G.card_nodeOrigins_mul128_le hwhole v
+
 end Dag.Graph
 
 /-- The whole-word syntactic restriction implies the 42-origin bound from the payload budget. -/
@@ -120,6 +192,16 @@ theorem Dag.Scheme.disclosureBound42_of_wholeWords (S : Scheme)
     S.DisclosureBound 42 := by
   intro i
   have ho := S.graph.card_disclosureOrigins_mul128_le hwhole (S.sets i)
+  have hl := S.reveal_le i
+  rw [nonceBits, maxSignatureBits] at hl
+  omega
+
+/-- The whole-word syntactic restriction implies the 42 hash-or-source origin bound. -/
+theorem Dag.Scheme.allOriginsBound42_of_wholeWords (S : Scheme)
+    (hwhole : S.graph.WholeWords) :
+    S.AllOriginsBound 42 := by
+  intro i
+  have ho := S.graph.card_allOrigins_mul128_le hwhole (S.sets i)
   have hl := S.reveal_le i
   rw [nonceBits, maxSignatureBits] at hl
   omega

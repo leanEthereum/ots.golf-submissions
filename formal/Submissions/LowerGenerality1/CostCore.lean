@@ -27,15 +27,6 @@ attribute [local irreducible] hashBits blockBits pkBits msgBits securityBits max
 
 variable {α β : Type}
 
-theorem CostAtMost.mono {oa : OracleComp Spec α} {b b' : ℕ} (h : CostAtMost oa b)
-    (hb : b ≤ b') : CostAtMost oa b' := by
-  induction oa using OracleComp.inductionOn generalizing b b' with
-  | pure _ => trivial
-  | query_bind t mx ih =>
-      unfold CostAtMost at h ⊢
-      rw [isQueryBound_query_bind_iff] at h ⊢
-      exact ⟨le_trans h.1 hb, fun u => ih u (h.2 u) (by omega)⟩
-
 theorem costAtMost_pure (x : α) (b : ℕ) : CostAtMost (pure x : OracleComp Spec α) b :=
   trivial
 
@@ -139,6 +130,18 @@ theorem costAtMost_reconstruct (A : Finset (Fin G.size)) (given : G.Assignment) 
   · rw [← Fin.sum_univ_def, Graph.reconstructCost, Graph.evaluated, Finset.sum_filter]
     refine Finset.sum_congr rfl fun v _ => ?_
     by_cases h₁ : v ∈ A <;> by_cases h₂ : G.Visited A v <;> simp [h₁, h₂]
+
+theorem costAtMost_evalPublic : CostAtMost G.evalPublic G.keygenCost := by
+  unfold Graph.evalPublic
+  refine CostAtMost.mono (costAtMost_foldlM _
+    (fun v => if G.HasSource v then 0 else G.nodeCost v)
+    (fun x v => ?_) (List.finRange G.size) (fun _ => 0)) ?_
+  · split_ifs
+    · exact costAtMost_pure _ _
+    · exact (G.costAtMost_evalNode x v _ (costAtMost_pure _ _)).map _
+  · rw [← Fin.sum_univ_def, Graph.keygenCost]
+    refine Finset.sum_le_sum fun v _ => ?_
+    split_ifs <;> simp
 
 end Dag.Graph
 
