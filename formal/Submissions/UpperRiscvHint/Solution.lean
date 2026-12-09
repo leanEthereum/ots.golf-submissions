@@ -1,18 +1,28 @@
-import Submissions.UpperRiscvHint.HintView
+-- SPDX-License-Identifier: CC0-1.0 OR MIT OR Apache-2.0
+import OptimalOTS.RiscvHint
+import Submissions.UpperRiscvHint.OtsRiscvHint309
 
 namespace OptimalOTS.Challenge.UpperRiscvHint
-open RiscvMixedProgram
 
-/-- The fixed-length completion scheme, with full disclosures supplied in the machine view. -/
+/-- Single-domain 137-bit 34-chain SaltCtr OTS scheme, 243,728-instruction fixed-stride RV64IM
+image, escape-view compression/expansion pair, and fuel witness. -/
 noncomputable def submission : RiscvHint.Submission :=
-  HintTrap.submission Completion.scheme image viewCompress layoutView rawView 1337
+  OtsRiscvHint309._H.sub
 
-theorem certificate : submission.Certificate 310 :=
-  HintTrap.certificate Completion.scheme image viewCompress layoutView rawView 1337 trapVerify 310
-    Completion.admissible Completion.secure image_valid
-    (fun pk m v n h => (image_refines_trap pk m v n h).1)
-    (fun pk m v n h => (image_refines_trap pk m v n h).2)
-    layoutView_compress raw_compress trap_sound trap_raw trap_accepts
+/-- Admissibility and 127-bit strong security of the OTS, valid RV64IM image, agreement of the
+honest prover's run with the Lean verifier, soundness against every view, and at most `309` cycles
+on every accepting execution. -/
+theorem certificate : submission.Certificate 309 :=
+  ⟨OtsRiscvHint309.hintedScheme_admissible,
+   OtsRiscvHint309.hintedScheme_secure,
+   OtsRiscvHint309.P.img_valid,
+   OtsRiscvHint309._H.sE,
+   OtsRiscvHint309._H.sF,
+   OtsRiscvHint309._H.sS,
+   OtsRiscvHint309._H.sC⟩
 
-theorem image_size : submission.image.byteSize < 1048576 := RiscvMixedProgram.image_size
+/-- Instructions and embedded data occupy strictly less than 1 MiB. -/
+theorem image_size : submission.image.byteSize < 1048576 :=
+  OtsRiscvHint309.P.img_sz
+
 end OptimalOTS.Challenge.UpperRiscvHint
