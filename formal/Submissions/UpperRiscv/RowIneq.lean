@@ -1,15 +1,13 @@
-import Mathlib
+import Mathlib.Tactic
 
 /-!
 # The arithmetic of one encoding query
 
 `charge_le`: the expected increase of the row potential under one fresh encoding query, in units of
-`2 ^ -idxBits`, is at most `11/6`. The variables describe the queried row after the reduction of the
-other rows to the row budget (see `docs/nonce-128-analysis.md`): `w = q N₀ ∈ [M/2, M]` with
-`q = M / I`, `D₀ = a₀ + w`, `x₀⁺ ≤ (1 − r) a₀`, `d₀ ≤ a₀`, and `S` the other rows' collision term.
+`2 ^ -128`, is at most `11/6`.
 -/
 
-namespace OptimalOTS.RowIneq
+namespace Submissions.UpperRiscv.RowIneq
 
 /-- The two-variable core: `y = w / D₀ ∈ (0, 1]`, `ω = w / M ∈ [1/2, 1]`. -/
 theorem core (y ω : ℝ) (hy0 : 0 ≤ y) (hy1 : y ≤ 1) (hω0 : 1/2 ≤ ω) (hω1 : ω ≤ 1) :
@@ -41,7 +39,7 @@ theorem row (M w D : ℝ) (hM : 0 < M) (hw1 : M / 2 ≤ w) (hw2 : w ≤ M) (hD :
   rw [div_mul_eq_mul_div, div_sub' hωp.ne', div_le_iff₀ hωp]
   nlinarith [hc]
 
-/-- **The charge of one encoding query**, in units of `2 ^ -idxBits`. -/
+/-- **The charge of one encoding query**, in units of `2 ^ -128`. -/
 theorem charge_le (M I a0 d0 w x0p r S : ℝ) (hM : 0 < M) (hMI : M ≤ I)
     (hw1 : M / 2 ≤ w) (hw2 : w ≤ M) (ha0 : 0 ≤ a0) (hd0 : 0 ≤ d0) (hd0a : d0 ≤ a0)
     (hr0 : 0 ≤ r) (hr1 : r ≤ 1) (hx0 : 0 ≤ x0p) (hx1 : x0p ≤ (1 - r) * a0)
@@ -57,7 +55,6 @@ theorem charge_le (M I a0 d0 w x0p r S : ℝ) (hM : 0 < M) (hMI : M ≤ I)
   have hDq : 0 < D - M / I := by
     have : M / I ≤ 1 / 2 := by rw [div_le_iff₀ hI]; linarith
     linarith
-  -- step A: the invalid-answer drift
   have hA : (I - M) * (x0p / (D - M / I) - x0p / D) ≤ M * x0p / D^2 := by
     have e : x0p / (D - M / I) - x0p / D = x0p * (M / I) / (D * (D - M / I)) := by
       rw [div_sub_div _ _ hDq.ne' hDpos.ne']; ring
@@ -69,7 +66,6 @@ theorem charge_le (M I a0 d0 w x0p r S : ℝ) (hM : 0 < M) (hMI : M ≤ I)
     have : (1 - M / I) * D ≤ D - M / I := by nlinarith
     nlinarith [mul_nonneg (mul_nonneg hx0 hM.le) hDpos.le, mul_le_mul_of_nonneg_left this
       (mul_nonneg (mul_nonneg hx0 hM.le) hDpos.le)]
-  -- step B: the queried row's own collisions against the row budget
   have hB : (d0 / D) - d0 / M - (M - w) / M ≤ -((M - w) * w / (M * D)) := by
     have key : d0 / D - d0 / M - (M - w) / M + (M - w) * w / (M * D) =
         ((M - w) * (w - D) + d0 * (M - D)) / (M * D) := by
@@ -78,7 +74,6 @@ theorem charge_le (M I a0 d0 w x0p r S : ℝ) (hM : 0 < M) (hMI : M ≤ I)
       apply div_nonpos_of_nonpos_of_nonneg _ (by positivity)
       nlinarith [mul_nonneg (sub_nonneg.2 hw2) ha0, mul_nonneg hd0 ha0]
     linarith
-  -- step C: the index-guess and drift terms
   have hC : r * M * (1 - r) / D + M * x0p / D^2 ≤ M * (2 * D - w)^2 / (4 * D^3) := by
     have h1 : M * x0p / D^2 ≤ M * ((1 - r) * a0) / D^2 := by gcongr
     have h2 : r * M * (1 - r) / D + M * ((1 - r) * a0) / D^2 =
@@ -95,4 +90,4 @@ theorem charge_le (M I a0 d0 w x0p r S : ℝ) (hM : 0 < M) (hMI : M ≤ I)
   rw [e3]
   linarith [hA, hB, hC, hRow, hS]
 
-end OptimalOTS.RowIneq
+end Submissions.UpperRiscv.RowIneq
